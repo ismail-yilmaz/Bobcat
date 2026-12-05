@@ -185,9 +185,9 @@ struct Terminal : TerminalCtrl {
     };
     
     enum class State {
-        None,
+        Default,
         Running,
-        Success,
+        Done,
         Failure,
         Killed
     };

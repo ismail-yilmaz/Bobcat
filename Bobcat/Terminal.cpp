@@ -25,7 +25,7 @@ Terminal::Terminal(Bobcat& ctx_)
 , updating(false)
 , exitmode(ExitMode::Exit)
 , pathmode(PathMode::Native)
-, state(State::None)
+, state(State::Default)
 , starttime(Null)
 , titlebar(*this)
 , progressbar(*this)
@@ -226,7 +226,7 @@ bool Terminal::Do()
 		}
 		// Process just ended. Capture the precise exit state permanently.
 		if(!IsKilled())
-			state = pty->GetExitCode() == 0 ? State::Success : State::Failure;
+			state = pty->GetExitCode() == 0 ? State::Done : State::Failure;
 		ClearProgramStatusInfo();
 	}
 
@@ -255,7 +255,7 @@ bool Terminal::IsRunning()
 
 bool Terminal::IsFinished()
 {
-	return state == State::Success || state == State::Failure;
+	return state == State::Done || state == State::Failure;
 }
 
 bool Terminal::IsFailure()
@@ -265,7 +265,7 @@ bool Terminal::IsFailure()
 
 bool Terminal::IsSuccess()
 {
-	return state == State::Success;
+	return state == State::Done;
 }
 
 bool Terminal::IsAsking()

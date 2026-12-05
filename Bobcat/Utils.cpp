@@ -633,6 +633,8 @@ String GetBuildInfo()
 	if(auto ctx = GetContext(); ctx)
 		i = ctx->window.IsWayland() ? 1 : 0;
 	h << Format(" (Gtk - %[1:Wayland;XWayland]s)", i);
+#elif defined(GUI_X11)
+	h << " (X11)";
 #elif  flagWEBGUI
 	h << " (Turtle)";
 #elif  flagSDLGUI
