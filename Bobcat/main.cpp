@@ -107,7 +107,7 @@ void PrintFontList()
 
 void BobcatAppMain()
 {
-	SetLanguage(GetSystemLNG());
+	SetLanguage(SetLNGCharset(GetSystemLNG(), CHARSET_UTF8));
 	
 	Size page_size(80, 24);
 	bool fullscreen = false;
