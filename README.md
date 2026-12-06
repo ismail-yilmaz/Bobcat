@@ -46,7 +46,7 @@ Bobcat is a modern, feature-rich terminal emulator that works across all major o
 ### Customization & Interface  
 
 - **Multiple Profiles:** Configure different terminal settings and **color schemes** for various tasks.
-- **Split screen:** You can spit the screen to 2 terminal panes side by side (vertical or horizontal).
+- **Split screen:** You can spit each screen (workspace) to 16 terminal panes side by side (vertical or horizontal).
 - **Minimal vs. Full UI:** Choose between a lightweight or fully-featured interface with a **stacked/tabbed terminal manager** for easy navigation.  
 - **Simple Configuration:** JSON-based configuration with **real-time updates**, or use a **GUI settings panel** (no manual file editing required).  
 
