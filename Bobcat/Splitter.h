@@ -87,7 +87,6 @@ private:
 
 	One<Node>              root;
 	Node                  *dragnode;
-	Node                  *hoverbar;
 	const Splitter::Style *chstyle;
 };
 

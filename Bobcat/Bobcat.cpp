@@ -32,6 +32,15 @@ FileSel& BobcatFs()
 	return Single<FileSel>();
 }
 
+constexpr bool HasNativeMenuBar()
+{
+#if defined(PLATFORM_COCOA) && !defined(VIRTUALGUI)
+	return true;
+#else
+	return false;
+#endif
+}
+
 Bobcat::Bobcat()
 : stack(*this)
 , tabbar(*this)
@@ -246,7 +255,6 @@ void Bobcat::Settings()
 	cr(settingspane.wheel, settings.stackwheel);
 	cr(settingspane.splitterorientation, settings.splitterorientation);
 	cr(settingspane.warnifelevated, settings.warnifelevated);
-	cr(settingspane.showmenu, settings.showmenu);
 	cr(settingspane.showtitle, settings.showtitle);
 	cr(settingspane.frameless, settings.frameless);
 	cr(settingspane.savescreenshot, settings.savescreenshot);
@@ -262,6 +270,17 @@ void Bobcat::Settings()
 	cr(settingspane.dimlevel, settings.dimlevel);
 	cr(settingspane.showtabs, settings.showtabs);
 	cr(settingspane.tabpos, settings.tabsalignment);
+
+	
+	// macOS menubar support
+	if(!HasNativeMenuBar()) {
+		cr(settingspane.showmenu, settings.showmenu);
+	}
+	else {
+		settingspane.showmenu <<= true;
+		settingspane.showmenu.Disable();
+	}
+	
 	cr.Set();
 
 	profiles.Load();
@@ -380,10 +399,12 @@ bool Bobcat::IsFullScreen() const
 
 Bobcat& Bobcat::SetupMenuBar()
 {
-	view.AddFrame(menubar);
-	menubar.Set([this](Bar& menu) { MainMenu(menu); });
+	if(!HasNativeMenuBar()) {
+		view.AddFrame(menubar);
+		menubar.Set([this](Bar& menu) { MainMenu(menu); });
+	}
 #if defined(PLATFORM_COCOA) && !defined(VIRTUALGUI)
-	// TODO: Add MacOS menu bar support.
+	window.SetMainMenu([this](Bar& menu) { MainMenu(menu); });
 	window.WhenDockMenu = [this](Bar& menu) { MainMenu(menu); };
 #endif
 	return *this;
@@ -391,6 +412,9 @@ Bobcat& Bobcat::SetupMenuBar()
 
 Bobcat& Bobcat::ShowMenuBar(bool b)
 {
+	if(HasNativeMenuBar())
+		return *this;
+	
 	if(HasMenuBar() && !b)  {
 		view.RemoveFrame(menubar);
 		settings.showmenu = b;
@@ -412,12 +436,13 @@ Bobcat& Bobcat::HideMenuBar()
 
 bool Bobcat::HasMenuBar() const
 {
-	return menubar.IsChild();
+	return HasNativeMenuBar() || menubar.IsChild();
 }
 
 Bobcat& Bobcat::ToggleBars()
 {
-	settings.showmenu  ^= 1;
+	if(!HasNativeMenuBar())
+		settings.showmenu ^= 1;
 	settings.showtitle ^= 1;
 	settings.showtabs  ^= 1;
 	Sync();
@@ -553,7 +578,7 @@ void Bobcat::ViewMenu(Bar& menu)
 	Ptr<Terminal> t = GetActiveTerminal();
 	if(t) t->PaletteMenu(menu);
 	menu.Add(AK_FRAMELESS,     [this] { settings.frameless ^= 1; Sync(); }).Check(settings.frameless);
-	menu.Add(AK_MENUBAR,       [this] { settings.showmenu  ^= 1; Sync(); }).Check(settings.showmenu);
+	menu.Add(AK_MENUBAR,       [this] { settings.showmenu  ^= 1; Sync(); }).Check(settings.showmenu).Enable(!HasNativeMenuBar());
 	menu.Add(AK_TITLEBAR,      [this] { settings.showtitle ^= 1; Sync(); }).Check(settings.showtitle);
 	menu.Add(AK_TABBAR,        [this] { settings.showtabs  ^= 1; Sync(); }).Check(settings.showtabs);
 	menu.Separator();
