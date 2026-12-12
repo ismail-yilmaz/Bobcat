@@ -5,7 +5,7 @@
 
 [![Fast Make Status](https://github.com/ismail-yilmaz/Bobcat/actions/workflows/fast-make.yml/badge.svg)](https://github.com/ismail-yilmaz/Bobcat/actions/workflows/fast-make.yml) [![Linux Build Status](https://github.com/ismail-yilmaz/Bobcat/actions/workflows/linux-make.yml/badge.svg)](https://github.com/ismail-yilmaz/Bobcat/actions/workflows/linux-make.yml) [![MacOS Build Status](https://github.com/ismail-yilmaz/Bobcat/actions/workflows/macos-make.yml/badge.svg)](https://github.com/ismail-yilmaz/Bobcat/actions/workflows/macos-make.yml) [![Windows Build Status](https://github.com/ismail-yilmaz/Bobcat/actions/workflows/windows-make.yml/badge.svg)](https://github.com/ismail-yilmaz/Bobcat/actions/workflows/windows-make.yml) [![License](https://img.shields.io/badge/License-GPL_3-orange.svg)](https://opensource.org/licenses/GPL-3)
 
-Bobcat is a cross-platform terminal emulator built with C++ on the [U++](https://www.ultimatepp.org/index.html) framework and the [TerminalCtrl](https://github.com/ismail-yilmaz/Terminal) widget. Designed for terminal power users, it combines high-compatibility VT/xterm emulation, a stack-based multi-workspace UI with a vertical tab sidebar, real-time OSC 7501 program status tracking, inline graphics, and multi-pane split layouts across desktop, headless, and web environments.
+Bobcat is a powerful yet user-friendly cross-platform terminal emulator built with C++ on the [U++](https://www.ultimatepp.org/index.html) framework and the [TerminalCtrl](https://github.com/ismail-yilmaz/Terminal) widget. Designed for both everyday users and terminal power users, it combines high-compatibility VT/xterm emulation, a stack-based multi-workspace UI with a vertical tab sidebar, real-time OSC 7501 program status tracking, inline graphics, and multi-pane split layouts across desktop, headless, and web environments.
 
 [Features](#features) | [Installation](#installation) | [Building from Source](#building-from-source) | [Screenshots](#screenshots) | [Videos](#videos) | [Roadmap](#roadmap) | [License](#license)
 
@@ -103,11 +103,21 @@ Clone the repository and configure it as a U++ assembly/nest. Refer to the U++ [
 
 ## Screenshots
 
-### Vertical Tab Sidebar & Status Notifications (Linux)
-![bobcat-tabs](resources/bobcat-tabs-linux.png)
 
-### Multi-Pane Split Screen (Linux)
-![bobcat-splitter](resources/bobcat-splitter-linux.png)
+**Bobcat on Linux**
+![bobcat-linux](resources/bobcat-about-linux.png)
+
+**Bobcat on Windows**
+![bobcat-windows](resources/bobcat-about-windows.png)
+
+**Bobcat on macOS**
+![bobcat-windows](resources/bobcat-about-macos.png)
+
+
+<details>
+<summary><strong>More Screenshots (Desktop, Tools, Headless & Web Backends)</strong></summary>
+
+<br>
 
 ### Inline Image Preview with Yazi (Windows)
 ![bobcat-yazi2](resources/bobcat-yazi-imagepreview-windows.png)
@@ -115,16 +125,8 @@ Clone the repository and configure it as a U++ assembly/nest. Refer to the U++ [
 ### Finder & CSV Harvester Mode (Linux)
 ![bobcat-finder-harvester](resources/bobcat-finder-harvester-linux.png)
 
-<details>
-<summary><strong>More Screenshots (Desktop, Tools, Headless & Web Backends)</strong></summary>
-
-<br>
-
-**Bobcat on Linux**
-![bobcat-linux](resources/bobcat-about-linux.png)
-
-**Bobcat on Windows**
-![bobcat-windows](resources/bobcat-about-windows.png)
+### Vertical Tab Sidebar & Status Notifications (Linux)
+![bobcat-tabs](resources/bobcat-tabs-linux.png)
 
 **Zellij with Custom Background Image (Linux)**
 ![bobcat-zellij](resources/bobcat-zellij-background-linux.png)

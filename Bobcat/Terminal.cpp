@@ -147,7 +147,7 @@ bool Terminal::StartPty(const Profile& p, ViewMode mode)
 			break;
 		}
 	}
-	pty->WhenWakeUp = [this] {
+	pty->WhenWakeUp = [] {
 		// In async I/O mode, let async PTYs punch through the Wait() if they have pending data.
 		Single<PtyWaitEvent>().WakeUp();
 	};

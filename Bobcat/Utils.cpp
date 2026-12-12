@@ -367,37 +367,65 @@ Font SelectFont(Font f, dword type)
 	dlg.search.AddFrame(icon);
 	dlg.search.AddFrame(status);
 
+	int initsize = clamp(IsNull(f) ? StdFont().GetHeight() : f.GetHeight(), 6, 128);
+
+	auto GetFontHeight = [&] {
+		int h = ~dlg.fontsize;
+		return clamp(IsNull(h) ? initsize : h, 6, 128);
+	};
+
 	dlg.font.SetDisplay(FontListDisplay());
+	dlg.font.ItemHeight(Draw::GetStdFontCy() + Zy(8));
 	dlg.font.WhenSel = [&]
 	{
-		dlg.preview.SetFont(Font().FaceName(~dlg.font).Height(~dlg.fontsize));
+		Font font;
+		String face = ~dlg.font;
+		if(!IsNull(face))
+			font.FaceName(face);
+		dlg.preview.SetFont(font.Height(GetFontHeight()));
 	};
-	dlg.fontsize <<= IsNull(f) ? StdFont().GetHeight() : f.GetHeight();
-	dlg.fontsize << [&] { dlg.slider  <<= ~dlg.fontsize;  dlg.font.WhenSel(); };
-	dlg.slider.MinMax(6, 128).Step(1) <<= ~dlg.fontsize;
-	dlg.slider << [&] { dlg.fontsize  <<= ~dlg.slider; dlg.font.WhenSel(); };
-	
-	Vector<String> fontfaces;
+	dlg.font.WhenLeftDouble = [&]
+	{
+		if(dlg.font.IsCursor())
+			dlg.AcceptBreak(IDOK);
+	};
 
+	dlg.fontsize <<= initsize;
+	dlg.fontsize << [&]
+	{
+		dlg.slider <<= GetFontHeight();
+		dlg.font.WhenSel();
+	};
+	dlg.slider.MinMax(6, 128).Step(1) <<= initsize;
+	dlg.slider << [&]
+	{
+		dlg.fontsize <<= ~dlg.slider;
+		dlg.font.WhenSel();
+	};
+	
+	Index<String> faces;
 	for(int i = 0; i < Font::GetFaceCount(); i++) {
 		dword fi = Font::GetFaceInfo(i);
-		if(((type & Font::FIXEDPITCH) & fi) || ((type & Font::SCALEABLE) & fi)) {
-			fontfaces.Add(Font::GetFaceName(i));
-		}
+		if(type == 0 || (fi & type))
+			faces.FindAdd(Font::GetFaceName(i));
 	}
-	
-	dlg.font.ItemHeight(Draw::GetStdFontCy() + Zy(8));
+	Vector<String> fontfaces = faces.PickKeys();
+	Sort(fontfaces, [](const String& a, const String& b) { return CompareNoCase(a, b) < 0; });
 
 	auto FilterFonts = [&]
 	{
+		String q = ~dlg.search;
+		q = TrimBoth(q);
 		return FilterRange(fontfaces, [&](const String& s) {
-			String q = ~dlg.search;
 			return q.IsEmpty() || ToLower(s).Find(ToLower(q)) >= 0;
 		});
 	};
 	
 	dlg.search.WhenAction = [&]
 	{
+		String cur = ~dlg.font;
+		if(IsNull(cur))
+			cur = f.GetFaceName();
 		dlg.font.Clear();
 		for(const String& face : FilterFonts())
 			dlg.font.Add(face);
@@ -405,19 +433,29 @@ Font SelectFont(Font f, dword type)
 		int cnt = dlg.font.GetCount();
 		if(cnt > 0)
 			txt << cnt << "/" << fontfaces.GetCount();
-		SetSearchStatusText(status, !IsNull(~dlg.search) ? txt: "");
+		SetSearchStatusText(status, !IsNull(~dlg.search) ? txt : "");
 		dlg.search.Error(cnt == 0);
-		if(int i = dlg.font.Find(f.GetFaceName()); i >= 0)
+		if(int i = dlg.font.Find(cur); i >= 0)
 			dlg.font.SetCursor(i);
+		else
+		if(cnt > 0)
+			dlg.font.SetCursor(0);
+		else
+			dlg.font.WhenSel();
 	};
 	
 	// Init the list.
 	dlg.search.WhenAction();
 	
 	if(dlg.Sizeable().ExecuteOK() && !IsNull(~dlg.font))
-		f.FaceName(~dlg.font).Height(~dlg.fontsize);
+		f.FaceName(~dlg.font).Height(GetFontHeight());
 
 	return f;
+}
+
+static bool sIsValidCodePoint(dword n)
+{
+	return n <= 0x10FFFF && (n < 0xD800 || n > 0xDFFF);
 }
 
 struct EditCodePoint : EditString {
@@ -433,12 +471,13 @@ struct EditCodePoint : EditString {
 	
 	void PopUp()
 	{
-		if(!term.GetRect().Contains(term.GetCursorPoint()))
+		Point cp = term.GetCursorPoint();
+		if(!Rect(term.GetSize()).Contains(cp))
 			return;
 
 		Font f = term.GetFont();
 		Size sz = term.GetCellSize();
-		Point pt = term.GetScreenView().TopLeft() + term.GetCursorPoint();
+		Point pt = term.GetScreenView().TopLeft() + cp;
 		Color paper = term.GetColor(TerminalCtrl::COLOR_PAPER);
 		Color ink   = term.GetColor(TerminalCtrl::COLOR_INK);
 		FrameLeft<DisplayCtrl> label;
@@ -448,24 +487,49 @@ struct EditCodePoint : EditString {
 		label.SetData(AttrText("U+").SetFont(f).Ink(SColorDisabled));
 		AddFrame(label.Width(sz.cx * 2));
 		AddFrame(preview.Width(sz.cx * 3));
-		MaxChars(5).SetFont(f).SetFilter([](int c) { return IsXDigit(c) ? c : 0; });
-		WhenEnter = term.ctx.window.Breaker();
+		MaxChars(6).SetFont(f).SetFilter([](int c) { return IsXDigit(c) ? ToUpper(c) : 0; });
+		WhenEnter = [&] {
+			if(GetText().IsEmpty())
+				Key(K_ESCAPE, 1);
+			else
+			if(sIsValidCodePoint(ScanInt(GetText(), nullptr, 16)))
+				term.ctx.window.Break();
+			else
+				BeepExclamation();
+		};
 		WhenAction = [&] {
+			if(GetText().IsEmpty()) {
+				preview.SetData(Null);
+				return;
+			}
 			AttrText txt;
 			txt.Ink(ink).Paper(paper).SetFont(f);
-			int n = ScanInt(GetText(), nullptr, 16);
-			if(n >= 0x00 && n <= 0x1F)
+			dword n = ScanInt(GetText(), nullptr, 16);
+			if(n <= 0x1F)
 				txt.Text("C0").Ink(SLtRed);
+			else
+			if(n == 0x7F)
+				txt.Text("DEL").Ink(SLtRed);
 			else
 			if(n >= 0x80 && n <= 0x9F)
 				txt.Text("C1").Ink(SLtRed);
+			else
+			if(n >= 0xD800 && n <= 0xDFFF)
+				txt.Text("SUR").Ink(SLtRed);
+			else
+			if(n > 0x10FFFF)
+				txt.Text("INV").Ink(SLtRed);
 			else
 				txt = WString(n, 1);
 			preview.SetData(txt);
 		};
 		Rect wa = GetWorkArea();
-		Rect r  = RectC(pt.x + 2, pt.y - 4, sz.cx * 12, sz.cy + 8);
-		SetRect(r.right > wa.right ? r.OffsetedHorz(wa.right - r.right) : r);
+		Rect r  = RectC(pt.x + 2, pt.y - 4, sz.cx * 13, sz.cy + 8);
+		if(r.right > wa.right)
+			r.OffsetHorz(wa.right - r.right);
+		if(r.bottom > wa.bottom)
+			r.OffsetVert(wa.bottom - r.bottom);
+		SetRect(r);
 		Ctrl::PopUp(&term.ctx.window, true, true, false, false);
 		EventLoop(&term.ctx.window);
 	}
@@ -489,12 +553,15 @@ struct EditCodePoint : EditString {
 void InsertUnicodeCodePoint(Terminal& t)
 {
 	// Pop up the unicode codepoint input widget at cursor position.
+	if(!t.IsEditable())
+		return;
 
 	EditCodePoint q(t);
 	q.PopUp();
 	if(!IsNull(~q)) {
 		dword n = ScanInt(q.GetText(), nullptr, 16);
-		t.Key(n, 1);
+		if(sIsValidCodePoint(n))
+			t.Key(n, 1);
 	}
 }
 

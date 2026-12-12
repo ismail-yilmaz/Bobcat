@@ -1,8 +1,9 @@
 topic "Licenses";
 [ $$0,0#00000000000000000000000000000000:Default]
 [{_} 
-[s0; [^https`:`/`/github`.com`/ismail`-yilmaz`/Bobcat^ Bobcat] has 
-a GPL`-3 license:&]
+[s0;C &]
+[s0; [C^https`:`/`/github`.com`/ismail`-yilmaz`/Bobcat^ Bobcat][C  has 
+a GPL`-3 license]&]
 [s0;^https`:`/`/github`.com`/ismail`-yilmaz`/Terminal^ &]
 [s0; &]
 [ {{10000@(255.255.192) [s0; [C1                      GNU GENERAL PUBLIC LICENSE]&]
