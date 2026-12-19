@@ -182,7 +182,7 @@ void Bobcat::Settings()
 
 	String st = t_("Top");
 	String sb = t_("Bottom");
-	
+
 	settingspane.titlepos.Add("top", st);
 	settingspane.titlepos.Add("bottom", sb);
 	settingspane.titlepos.GoBegin();
@@ -190,29 +190,29 @@ void Bobcat::Settings()
 	settingspane.tabpos.Add("left", t_("Left"));
 	settingspane.tabpos.Add("right", t_("Right"));
 	settingspane.tabpos.GoBegin();
-	
+
 	settingspane.finderpos.Add("top", st);
 	settingspane.finderpos.Add("bottom", sb);
 	settingspane.finderpos.GoBegin();
-	
+
 	settingspane.notifierpos.Add("top", st);
 	settingspane.notifierpos.Add("bottom", sb);
 	settingspane.notifierpos.GoBegin();
-	
+
 	settingspane.direction.Add("horizontal", t_("Horizontal"));
 	settingspane.direction.Add("vertical", t_("Vertical"));
 	settingspane.direction.GoBegin();
-	
+
 	settingspane.splitterorientation.Add("horizontal", t_("Horizontal"));
 	settingspane.splitterorientation.Add("vertical", t_("Vertical"));
 	settingspane.splitterorientation.GoBegin();
-	
+
 	settingspane.imagemode.Add("normal", t_("Normal"));
 	settingspane.imagemode.Add("centered", t_("Centered"));
 	settingspane.imagemode.Add("stretched", t_("Stretched"));
 	settingspane.imagemode.Add("tiled", t_("Tiled"));
 	settingspane.direction.GoBegin();
-	
+
 	for(auto& ch : GetAllGuiThemes()) {
 		settingspane.chstyle.Add(ch.b, ch.c);
 		settingspane.chstyle.GoBegin();
@@ -221,7 +221,7 @@ void Bobcat::Settings()
 	settingspane.chstyle.WhenAction = [&] {
 		LoadGuiTheme(~settingspane.chstyle);
 	};
-	
+
 	settingspane.guifont.SetDisplay(FontProfileDisplay());
 
 	settingspane.guifont.WhenPush = [&] {
@@ -229,22 +229,22 @@ void Bobcat::Settings()
 		settingspane.guifont <<= SelectFont(~settingspane.guifont, type);
 		settingspane.guifont.Action();
 	};
-	
+
 	FileSelButton filesel;
 	filesel.Types("*.jpg *.png *.bmp");
 	filesel.Attach(settingspane.imagepath);
 
 	settingspane.imageblur.MinMax(0, 20).Step(1) <<= 0;
-	
+
 	settingspane.backgroundimage.WhenAction = [&] {
 		bool b = ~settingspane.backgroundimage;
 		settingspane.imagemode.Enable(b);
 		settingspane.imageblur.Enable(b);
 		settingspane.imagepath.Enable(b);
 	};
-	
+
 	settingspane.backgroundimage.WhenAction();
-	
+
 	CtrlRetriever cr;
 	cr(settingspane.titlepos, settings.titlealignment);
 	cr(settingspane.finderpos, settings.finderalignment);
@@ -271,7 +271,7 @@ void Bobcat::Settings()
 	cr(settingspane.showtabs, settings.showtabs);
 	cr(settingspane.tabpos, settings.tabsalignment);
 
-	
+
 	// macOS menubar support
 	if(!HasNativeMenuBar()) {
 		cr(settingspane.showmenu, settings.showmenu);
@@ -280,7 +280,7 @@ void Bobcat::Settings()
 		settingspane.showmenu <<= true;
 		settingspane.showmenu.Disable();
 	}
-	
+
 	cr.Set();
 
 	profiles.Load();
@@ -311,8 +311,8 @@ void Bobcat::Settings()
 				GetWordSelectionPatterns().Clear(); // Drop all patterns.
 				GetWebSearchProviders().Clear();    // Drop all providers.
 				view <<= Null;                      // Drop any existing background image.
-				Sync();
 				SyncTerminalProfiles();
+				Sync();
 			}
 			break;
 		}
@@ -414,7 +414,7 @@ Bobcat& Bobcat::ShowMenuBar(bool b)
 {
 	if(HasNativeMenuBar())
 		return *this;
-	
+
 	if(HasMenuBar() && !b)  {
 		view.RemoveFrame(menubar);
 		settings.showmenu = b;
@@ -510,7 +510,7 @@ void Bobcat::SyncBackground()
 	else
 	if(!IsNull(view))
 		view <<= Null;
-	
+
 	stack.NoBackground(bkimg);
 	for(int i = 0; i < stack.GetCount(); i++)
 		AsTerminal(stack[i]).Sync().NoBackground(bkimg);
@@ -574,7 +574,7 @@ void Bobcat::EditMenu(Bar& menu)
 void Bobcat::ViewMenu(Bar& menu)
 {
 	bool enable = stack.GetCount() > 1;
-	
+
 	Ptr<Terminal> t = GetActiveTerminal();
 	if(t) t->PaletteMenu(menu);
 	menu.Add(AK_FRAMELESS,     [this] { settings.frameless ^= 1; Sync(); }).Check(settings.frameless);
@@ -758,7 +758,7 @@ void Bobcat::Help()
 		{ "shortcuts", t_("Keyboard shortcuts")   },
 		{ "specs",     t_("Specifications")       }
 	};
-	
+
 	HelpWindow dlg;
 	dlg.MaximizeBox().Title(t_("Bobcat Help"));
 	for(int i = 0; i < __countof(topics); i++) {
@@ -791,7 +791,7 @@ Value Bobcat::ViewCtrl::GetData() const
 void Bobcat::ViewCtrl::Paint(Draw& w)
 {
 	Rect r = GetRect();
-	
+
 	if(IsNull(data))
 		w.DrawRect(r, SColorFace);
 	else {

@@ -238,6 +238,11 @@ LAYOUT(PasteLayout, 564, 120)
 	ITEM(Upp::Label, dv___4, SetLabel(t_("Path translation")).LeftPosZ(4, 198).TopPosZ(8, 16))
 END_LAYOUT
 
+LAYOUT(TitleLayout, 616, 140)
+	ITEM(Upp::EditString, format, Tip(t_("\001[g [ {{2735:7265@NRN [ [C2 %`{profile`}]]:: [ [C2 Profile name]]:: [ [C2 %`{host`}]]:: [ [C2 Working host name (computer or remote)]]:: [ [C2 %`{user`}]]:: [ [C2 User name]]:: [ [C2 %`{path`}]]:: [ [C2 Working directory path (local or remote)]]:: [ [C2 %`{title`}]]:: [ [C2 Raw title sent by the host application]]:: [ [C2 %%]]:: [ [C2 Literal %]]:: [ [C2 %`[...%`]]]:: [ [C2 Optional block (dropped if all tokens inside are empty)]]}}]")).HSizePosZ(124, 16).TopPosZ(6, 20))
+	ITEM(Upp::Label, dv___1, SetLabel(t_("Format")).LeftPosZ(8, 112).TopPosZ(8, 16))
+END_LAYOUT
+
 LAYOUT(QuickTextListLayout, 400, 200)
 	ITEM(Upp::ArrayCtrl, list, AutoHideSb(true).Header(false).AskRemove(false).VertGrid(false).HorzGrid(false).SetLineCy(24).HSizePosZ(2, -1).VSizePosZ(1, 4))
 END_LAYOUT

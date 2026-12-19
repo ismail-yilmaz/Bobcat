@@ -130,7 +130,14 @@ bool Terminal::StartPty(const Profile& p, ViewMode mode)
 		}
 	}
 
-	MakeTitle(profilename);
+	// Reload terminal title format
+	titleformat = p.titleformat;
+	workingdir  = p.address;
+	workinghost.Clear();
+	workinguser.Clear();
+	remoteworkingdir.Clear();
+	MakeTitle(Null);
+
 	if(ctx.stack.Find(*this) < 0) {
 		switch(mode) {
 		case ViewMode::AutoSplit:
@@ -387,6 +394,7 @@ Terminal& Terminal::SetProfile(const Profile& p, bool reload)
 	if(!reload) {
 		profilename = p.name;
 		workingdir  = p.address;
+		titleformat = p.titleformat;
 		shellintegration = p.shellintegration;
 		warnonrootaccess = p.warnonrootaccess;
 		paletteoverridden = false;
@@ -449,6 +457,7 @@ Terminal& Terminal::SetProfile(const Profile& p, bool reload)
 	finder.SetConfig(p);
 	linkifier.SetConfig(p);
 	websearch.SetConfig(p);
+	if(reload) SetTitleFormat(p.titleformat);
 	return *this;
 }
 
@@ -625,9 +634,30 @@ Terminal& Terminal::SetPathDelimiter(const String& s)
 
 void Terminal::SetWorkingDirectory(const String& s)
 {
-	if(shellintegration && !IsNull(s)) {
-		if(UrlInfo url(s); url.scheme == "file" && !IsNull(url.path) && DirectoryExists(url.path))
-			workingdir = url.path;
+	if(!shellintegration || IsNull(s))
+		return;
+
+	String h, u, p;
+	if(!ParseOsc7Uri(s, h, u, p))
+		return;
+
+	bool local = IsNull(h)
+			|| ToLower(h) == "localhost"
+			|| ToLower(h) == ToLower(GetComputerName());
+	if(local) {
+		if(DirectoryExists(p)) {
+			workingdir  = p;
+			workinghost.Clear();
+			workinguser = u;
+			remoteworkingdir.Clear();
+			UpdateTitle();
+		}
+	}
+	else {
+		workinghost = h;
+		workinguser = u;
+		remoteworkingdir = p;
+		UpdateTitle();
 	}
 }
 
@@ -636,14 +666,39 @@ String Terminal::GetWorkingDirectory() const
 	return DirectoryExists(workingdir) ? workingdir : GetHomeDirectory();
 }
 
+Terminal& Terminal::SetTitleFormat(const String& s)
+{
+	if(titleformat != s) {
+		titleformat = s;
+		UpdateTitle();
+	}
+	return *this;
+}
+
+void Terminal::UpdateTitle()
+{
+	bool local = IsNull(workinghost);
+	String s = FormatTitle(
+		Nvl(titleformat, String("%{profile}%[ :: %{title}%]")),
+		profilename,
+		local ? GetComputerName() : workinghost,
+		local ? Nvl(workinguser, GetUserName()) : workinguser,
+		local ? workingdir : remoteworkingdir,
+		rawtitle
+	);
+	if(s != title) {
+		title = pick(s);
+		if(IsNull(alias)) {
+			titlebar.Sync();
+			ctx.SyncWindowTitle();
+		}
+	}
+}
+
 void Terminal::MakeTitle(const String& s)
 {
-	title.Clear();
-	if(!profilename.IsEmpty())
-		title << profilename;
-	if(!s.IsEmpty() && s != profilename)
-		title << " :: " << s;
-	Sync();
+	rawtitle = s;
+	UpdateTitle();
 }
 
 String Terminal::GetTitle() const
@@ -655,10 +710,13 @@ void Terminal::SetAlias()
 {
 	bool b = HasFocus();
 	WString txt = GetTitle().ToWString();
-	if(EditText(txt, t_("Set terminal title"), t_("Title")))
+	if(EditText(txt, t_("Set terminal title"), t_("Title"))) {
 		alias = txt.ToString();
-	Sync();
-	if(b) SetFocus();
+		titlebar.Sync();
+		ctx.SyncWindowTitle();
+	}
+	if(b)
+		SetFocus();
 }
 
 Value Terminal::GetData() const

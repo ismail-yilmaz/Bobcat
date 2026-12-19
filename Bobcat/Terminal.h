@@ -74,6 +74,7 @@ struct Terminal : TerminalCtrl {
     void        SetWorkingDirectory(const String& s);
     Terminal&   SetPathTranslationMode(const String& s);
     Terminal&   SetPathDelimiter(const String& s);
+    Terminal&   SetTitleFormat(const String& s);
         
     Terminal&   OverridePalette(const Palette& p);
     Terminal&   ResetPalette();
@@ -81,6 +82,7 @@ struct Terminal : TerminalCtrl {
     String      GetWorkingDirectory() const;
     
     void        MakeTitle(const String& txt);
+    void        UpdateTitle();
     String      GetTitle() const;
 
     void        SetAlias();
@@ -125,7 +127,7 @@ struct Terminal : TerminalCtrl {
     void        OnProgress(int type, int data);
     bool        InProgress() const;
 
-	void        ClearProgramStatusInfo(bool full = false);
+    void        ClearProgramStatusInfo(bool full = false);
     void        OnProgramStatus(const VectorMap<String, String>& p);
 
     bool        OnSelectorScan(dword key);
@@ -242,6 +244,11 @@ struct Terminal : TerminalCtrl {
     String       title;
     String       alias;
     String       workingdir;
+    String       titleformat;
+    String       rawtitle;
+    String       workinghost;
+    String       workinguser;
+    String       remoteworkingdir;
     String       pathdelimiter;
     ExitMode     exitmode;
     PathMode     pathmode;
@@ -296,7 +303,14 @@ ProgramInfo GetProgramInfo(Terminal& term);
 
 // Global highlight callback
 void SetHighlightCallback(Terminal& t, VectorMap<int, VTLine>& line, const Vector<ItemInfo>& items,
-                                            const Event<VTCell&, const ItemInfo&, int>& cb);
+                                                    const Event<VTCell&, const ItemInfo&, int>& cb);
+
+// Terminal title formatting
+String FormatTitle(const String& fmt, const String& profile, const String& host, const String& user,
+                                                           const String& path, const String& title);
+
+// Working directory handling (OSC 7)
+bool ParseOsc7Uri(const String& uri, String& host, String& user, String& path);
 
 // Displays
 const Display& TerminalTitleDisplay();

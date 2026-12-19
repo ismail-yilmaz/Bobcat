@@ -43,6 +43,7 @@ Profile::Profile()
 , clipboardread(true)
 , clipboardwrite(false)
 , findselectedtext(true)
+, titleformat("%{profile}%[ :: %{title}%]")
 , functionkeystyle("pc")
 , altescapeskeys(true)
 , altshiftskeys(false)
@@ -156,6 +157,7 @@ void Profile::Jsonize(JsonIO& jio)
 	("PathTranslationMode",  pathtranslation)
 	("PathDelimiter",        pathdelimiter)
 	("FilterCtrlBytes",      filterctrl)
+	("TitleFormat",          titleformat)
 	("AnswerbackMessage",    answerbackmsg)
 	("OnExit",               onexit)
 	("Palette",              palette)
@@ -169,8 +171,10 @@ Profiles::Setup::EmulationProfileSetup::EmulationProfileSetup()
 {
 	CtrlLayout(selection);
 	CtrlLayout(paste);
+	CtrlLayout(title);
 	tabs.Add(selection.SizePos(), t_("Selection"));
 	tabs.Add(paste.SizePos(), t_("Paste"));
+	tabs.Add(title.SizePos(), t_("Title"));
 	selection.wordselmode.Add("plain", t_("Plain"));
 	selection.wordselmode.Add("smart", t_("Smart"));
 	selection.wordselmode.SetIndex(0);
@@ -261,6 +265,7 @@ Profiles::Setup::Setup()
 	for(Ctrl& c : emulation) c.WhenAction << [this] { Sync(); };
 	for(Ctrl& c : emulation.selection) c.WhenAction << [this] { Sync(); };
 	for(Ctrl& c : emulation.paste)     c.WhenAction << [this] { Sync(); };
+	for(Ctrl& c : emulation.title)     c.WhenAction << [this] { Sync(); };
 	Sync();
 }
 
@@ -325,7 +330,8 @@ void Profiles::Setup::MapData(CtrlMapper& m, Profile& p) const
 	(emulation.paste.filter,          p.filterctrl)
 	(emulation.selection.wordselmode,      p.wordselmode)
 	(emulation.selection.findselectedtext, p.findselectedtext)
-	(emulation.selection.wordselpattern, p.wordselpattern);
+	(emulation.selection.wordselpattern, p.wordselpattern)
+	(emulation.title.format, p.titleformat);
 
 }
 

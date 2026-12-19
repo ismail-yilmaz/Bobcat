@@ -42,6 +42,7 @@ struct Profile : Moveable<Profile> {
     bool        clipboardread;
     bool        clipboardwrite;
     bool        findselectedtext;
+    String      titleformat;
     String      functionkeystyle;
     bool        altescapeskeys;
     bool        altshiftskeys;
@@ -106,6 +107,7 @@ private:
             EmulationProfileSetup();
             WithSelectionLayout<ParentCtrl> selection;
             WithPasteLayout<ParentCtrl>     paste;
+            WithTitleLayout<ParentCtrl>     title;
         };
         
         Setup();

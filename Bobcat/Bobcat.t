@@ -426,10 +426,10 @@ T_("Progress failed.&Error code: %d")
 trTR("\304\260lerleme ba\305\237ar\304\261s\304\261z.&Hata kodu: %d")
 
 T_("Waiting for input")
-trTR("")
+trTR("Kullan\304\261c\304\261 girdisi bekleniyor")
 
 T_("Error occurred")
-trTR("")
+trTR("Hata olu\305\237tu")
 
 T_("Color Profiles...")
 trTR("Renk Profilleri...")
@@ -570,7 +570,7 @@ T_("Do you really want to delete profile '%s'?")
 trTR("'%s' profilini ger\303\247ekten silmek istiyor musunuz?")
 
 T_("Local")
-trTR("")
+trTR("Yerel")
 
 
 // Palette.cpp
@@ -1532,6 +1532,22 @@ trTR("Yol ay\304\261r\304\261c\304\261s\304\261")
 T_("Path translation")
 trTR("Yol \303\247evirisi")
 
+T_("\001[g [ {{2735:7265@NRN [ [C2 %`{profile`}]]:: [ [C2 Profile name]]:: "
+     "[ [C2 %`{host`}]]:: [ [C2 Working host name (computer or remote)]]:: [ "
+     "[C2 %`{user`}]]:: [ [C2 User name]]:: [ [C2 %`{path`}]]:: [ [C2 Working "
+     "directory path (local or remote)]]:: [ [C2 %`{title`}]]:: [ [C2 Raw title "
+     "sent by the host application]]:: [ [C2 %%]]:: [ [C2 Literal %]]:: [ [C2 "
+     "%`[...%`]]]:: [ [C2 Optional block (dropped if all tokens inside are empty)]]}}]")
+trTR("\001[g [ {{2735:7265@NRN [ [C2 %`{profile`}]]:: [ [C2 Profil ad\304\261]]:: "
+     "[ [C2 %`{host`}]]:: [ [C2 \303\207al\304\261\305\237\304\261lan ana makine ad\304\261 (bilgisayar veya uzak)]]:: [ "
+     "[C2 %`{user`}]]:: [ [C2 Kullan\304\261c\304\261 ad\304\261]]:: [ [C2 %`{path`}]]:: [ [C2 \303\207al\304\261\305\237ma "
+     "dizini yolu (yerel veya uzak)]]:: [ [C2 %`{title`}]]:: [ [C2 Ana uygulaman\304\261n "
+     "g\303\266nderdi\304\237i ham ba\305\237l\304\261k]]:: [ [C2 %%]]:: [ [C2 D\303\274z % karakteri]]:: [ [C2 "
+     "%`[...%`]]]:: [ [C2 \304\260ste\304\237e ba\304\237l\304\261 blok (i\303\247indeki t\303\274m belirte\303\247ler bo\305\237sa at\304\261l\304\261r)]]}}]")
+
+T_("Format")
+trTR("")
+
 T_("String")
 trTR("Dize")
 
@@ -1547,7 +1563,6 @@ trTR("URI")
 T_("\001[g Use [* %s] as a placeholder for the search phrase ]")
 trTR("\001[g [* %s] kal\304\261b\304\261n\304\261 aranacak deyim i\303\247in "
      "yer tutucu olarak kullan\304\261n ]")
-
 
 
 // PACKAGE 'Terminal' FILE 'Terminal.key'

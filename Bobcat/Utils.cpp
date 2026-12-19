@@ -578,6 +578,153 @@ bool AnnotationEditor(String& s, const char *title)
 	return false;
 }
 
+String FormatTitle(const String& fmt, const String& profile, const String& host, const String& user,
+															const String& path, const String& title)
+{
+	String out, grp;
+	bool ingroup = false;
+	bool hasval  = false;
+
+	for(int i = 0; i < fmt.GetCount(); i++) {
+		char c = fmt[i];
+		if(c == '%' && i + 1 < fmt.GetCount()) {
+			char n = fmt[i + 1];
+			if(n == '%') {
+				(ingroup ? grp : out).Cat('%');
+				i++;
+				continue;
+			}
+			if(n == '[' && !ingroup) {
+				ingroup = true;
+				hasval  = false;
+				grp.Clear();
+				i++;
+				continue;
+			}
+			if(n == ']' && ingroup) {
+				if(hasval)
+					out << grp;
+				ingroup = false;
+				hasval  = false;
+				grp.Clear();
+				i++;
+				continue;
+			}
+			if(n == '{') {
+				if(int e = fmt.Find('}', i + 2); e >= 0) {
+					String k = ToLower(TrimBoth(fmt.Mid(i + 2, e - i - 2)));
+					String v;
+					if(k == "profile")
+						v = profile;
+					else
+					if(k == "host")
+						v = host;
+					else
+					if(k == "user")
+						v = user;
+					else
+					if(k == "path")
+						v = path;
+					else
+					if(k == "title")
+						v = title;
+					if(!IsNull(v)) {
+						(ingroup ? grp : out) << v;
+						hasval = true;
+					}
+					i = e;
+					continue;
+				}
+			}
+		}
+		(ingroup ? grp : out).Cat(c);
+	}
+
+	if(ingroup && hasval)
+		out << grp;
+
+	if(TrimBoth(out).IsEmpty())
+		return Nvl(profile, String("Bobcat"));
+
+	return out;
+}
+
+bool ParseOsc7Uri(const String& uri, String& host, String& user, String& path)
+{
+	host.Clear();
+	user.Clear();
+	path.Clear();
+
+	if(uri.GetCount() < 8) // "file://" + at least "/"
+		return false;
+
+	const char *s = ~uri;
+	static const char scheme[] = "file://";
+	for(int i = 0; i < 7; i++)
+		if(ToLower(byte(s[i])) != scheme[i])
+			return false;
+
+	auto DecodeOsc7Slice = [](const String& src, int b, int e, String& dst) {
+		if(b >= e)
+			return;
+		int pct = src.Find('%', b);
+		if(pct < 0 || pct >= e)
+			dst.Cat(~src + b, e - b);
+		else
+			dst = UrlDecode(~src + b, ~src + e, false);
+	};
+
+	// Bound before query/fragment and require '/' inside that slice.
+	int end = uri.FindFirstOf("?#", 7);
+	if(end < 0)
+		end = uri.GetCount();
+
+	int slash = uri.Find('/', 7);
+	if(slash < 0 || slash >= end)
+		return false;
+
+	// Split authority [user[:pass]@]host[:port] strictly inside [7, slash).
+	int hb = 7;
+	int he = slash;
+	int at = slash - 1;
+	while(at >= 7 && s[at] != '@')
+		at--;
+
+	if(at >= 7) {
+		int col = uri.Find(':', 7);
+		int ue = (col >= 0 && col < at) ? col : at;
+		DecodeOsc7Slice(uri, 7, ue, user);
+		hb = at + 1;
+	}
+
+	// Strip optional :port (handling bracketed IPv6 literals).
+	if(hb < he && s[hb] == '[') {
+		int rb = uri.Find(']', hb + 1);
+		if(rb >= 0 && rb < he) {
+			hb++;
+			he = rb;
+		}
+	}
+	else {
+		int col = uri.Find(':', hb);
+		if(col >= 0 && col < he)
+			he = col;
+	}
+
+	if(hb < he)
+		host.Cat(s + hb, he - hb);
+
+	DecodeOsc7Slice(uri, slash, end, path);
+
+	// Strip leading '/' before Windows drive letter (e.g. "/C:/Users/...").
+	if(path.GetCount() >= 3 && path[0] == '/' && path[2] == ':'
+	&& IsAlpha(byte(path[1]))
+	&& (path.GetCount() == 3 || findarg(path[3], '/', '\\') >= 0))
+		path.Remove(0);
+
+	return !IsNull(path);
+}
+
 int AdjustLineOffset(Terminal& term, const Vector<int>& in, Vector<int>& out)
 {
 	int i = 0, dx = 0;
@@ -851,7 +998,7 @@ Ptr<MessageBox> AskYesNo(Ctrl& ctrl, const String& text, const String& yes, cons
 	c.ButtonL(IDYES, yes);
 	c.ButtonR(IDNO, no);
 	c.UseIcon(false);
-	c.Set(ctrl, DeQtf(text), m.IsAnimated(), m.IsAppending(), 0);
+	c.Set(ctrl, text, m.IsAnimated(), m.IsAppending(), 0);
 	c.WhenAction = action;
 	SyncNotifications();
 	return &c;
@@ -901,7 +1048,7 @@ Ptr<MessageBox> Notify(Ctrl& ctrl, const String& text, int timeout)
 	c.Placement(m.GetPlacement());
 	c.UseIcon(false);
 	c.UseCross();
-	c.Set(ctrl, DeQtf(text), m.IsAnimated(), m.IsAppending(), timeout);
+	c.Set(ctrl, text, m.IsAnimated(), m.IsAppending(), timeout);
 	SyncNotifications();
 	return &c;
 }
@@ -914,7 +1061,7 @@ Ptr<MessageBox> Warning(Ctrl& ctrl, const String& text, int timeout)
 	c.Placement(m.GetPlacement());
 	c.UseIcon(false);
 	c.UseCross();
-	c.Set(ctrl, DeQtf(text), m.IsAnimated(), m.IsAppending(), timeout);
+	c.Set(ctrl, text, m.IsAnimated(), m.IsAppending(), timeout);
 	SyncNotifications();
 	return &c;
 }
@@ -927,7 +1074,7 @@ Ptr<MessageBox> Error(Ctrl& ctrl, const Upp::String& text, int timeout)
 	c.Placement(m.GetPlacement());
 	c.UseIcon(false);
 	c.UseCross();
-	c.Set(ctrl, DeQtf(text), m.IsAnimated(), m.IsAppending(), timeout);
+	c.Set(ctrl, text, m.IsAnimated(), m.IsAppending(), timeout);
 	SyncNotifications();
 	return &c;
 }
