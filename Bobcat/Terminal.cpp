@@ -341,7 +341,7 @@ hash_t Terminal::GetHashValue() const
 
 void Terminal::Update()
 {
-	if(!IsVisible() || (!HasFinder() && !linkifier.IsEnabled())) {
+	if(!IsVisible() || (!HasFinder() && !HasLinkifier())) {
 		if(updating) {
 			updatetimer.Kill();
 			updating = false;
@@ -357,7 +357,7 @@ void Terminal::Update()
 	auto cb = [this]()
 	{
 		updating = false;
-		SyncHighlight();
+		EnableHighlight(HasFinder() || HasLinkifier());
 		linkifier.Update();
 		finder.Update();
 		if(!HasFinder()) // Finder, if visible, refreshes the display.
@@ -376,7 +376,8 @@ void Terminal::SyncHighlight()
 Terminal& Terminal::Sync()
 {
 	titlebar <<= ctx.settings.titlealignment;
-	ShowTitleBar(ctx.settings.showtitle);
+	titlebar.Show(ctx.settings.showtitle);
+	titlebar.Sync();
 	finder <<= ctx.settings.finderalignment;
 	Update();
 	return *this;
@@ -457,7 +458,12 @@ Terminal& Terminal::SetProfile(const Profile& p, bool reload)
 	finder.SetConfig(p);
 	linkifier.SetConfig(p);
 	websearch.SetConfig(p);
-	if(reload) SetTitleFormat(p.titleformat);
+	if(reload) {
+		SetTitleFormat(p.titleformat);
+		Update();
+		if(!HasFinder() && !HasLinkifier())
+			SyncHighlight();
+	}
 	return *this;
 }
 
@@ -1389,8 +1395,10 @@ Terminal::TitleBar::TitleBar(Terminal& ctx)
 
 void Terminal::TitleBar::SetData(const Value& v)
 {
-	data = v;
-	term.RefreshLayout();
+	if(data != v) {
+		data = v;
+		term.RefreshLayout();
+	}
 }
 
 Value Terminal::TitleBar::GetData() const
@@ -1418,9 +1426,12 @@ void Terminal::TitleBar::LeftDouble(Point pt, dword keyflags)
 
 void Terminal::TitleBar::Show(bool b)
 {
+	int h = b ? GetStdBarHeight() : 0;
+	if(IsShown() == b && cy == h)
+		return;
 	bool q = term.HasSizeHint();
 	term.HideSizeHint();
-	Height(GetStdBarHeight() * (int) b).Show(b);
+	Height(h).Show(b);
 	term.ShowSizeHint(q);
 //	if(!b) term.SetFocus();
 }
@@ -1457,8 +1468,10 @@ Terminal::ProgressBar::ProgressBar(Terminal& t)
 
 void Terminal::ProgressBar::SetData(const Value& v)
 {
-	data = v;
-	term.RefreshLayout();
+	if(data != v) {
+		data = v;
+		term.RefreshLayout();
+	}
 }
 
 Value Terminal::ProgressBar::GetData() const

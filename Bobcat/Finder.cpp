@@ -330,8 +330,10 @@ void FinderBar::SetConfig(const Profile& p)
 
 void FinderBar::SetData(const Value& v)
 {
-	data = v;
-	term.RefreshLayout();
+	if(data != v) {
+		data = v;
+		term.RefreshLayout();
+	}
 }
 
 Value FinderBar::GetData() const

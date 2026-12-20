@@ -9,6 +9,15 @@
 struct PatternInfo : Moveable<PatternInfo> {
     String      cmd;
     String      pattern;
+    One<RegExp> regex;
+
+    PatternInfo() = default;
+    PatternInfo(const PatternInfo& p);
+    PatternInfo(const PatternInfo& p, int);
+    PatternInfo& operator=(const PatternInfo& p);
+    PatternInfo(PatternInfo&&) = default;
+    PatternInfo& operator=(PatternInfo&&) = default;
+
     void        Jsonize(JsonIO& jio);
     String      ToString() const;
 };

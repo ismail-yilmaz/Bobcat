@@ -9,7 +9,6 @@
 
 namespace Upp {
 
-
 Linkifier::Linkifier(Terminal& t)
 : term(t)
 , cursor(-1)
@@ -20,10 +19,19 @@ Linkifier::Linkifier(Terminal& t)
 
 void Linkifier::SetConfig(const Profile& p)
 {
-	// Acquire the patterns only once.
-	if(auto& m = GetHyperlinkPatterns(); !IsNull(p.name) && m.Find(p.name) < 0) {
-		m.Add(p.name).Append(p.linkifier.patterns);
+	if(IsNull(p.name))
+		return;
+	// Acquire and compile the patterns only once per profile.
+	if(auto& m = GetHyperlinkPatterns(); m.Find(p.name) < 0) {
+		auto& pats = m.Add(p.name);
+		pats.Append(p.linkifier.patterns);
+		for(PatternInfo& pi : pats) {
+			if(!pi.pattern.IsEmpty()) {
+				pi.regex.Create(pi.pattern);
+			}
+		}
 	}
+	Clear();
 }
 
 Linkifier& Linkifier::Enable(bool b)
@@ -72,6 +80,7 @@ void Linkifier::UpdatePos()
 void Linkifier::ClearPos()
 {
 	pos = -1;
+	cursor = -1;
 }
 
 int Linkifier::GetCount() const
@@ -98,15 +107,23 @@ void Linkifier::Clear()
 
 bool Linkifier::Sync()
 {
+	int oldcursor = cursor;
 	cursor = -1;
 	if(!enabled || links.IsEmpty())
-		return false;
+		return cursor != oldcursor;
+	int my = term.GetMousePagePos().y;
 	pos = term.GetMousePosAsIndex();
-	cursor = FindMatch(links, [this](const ItemInfo& q) {
-		int i = term.GetPosAsIndex(q.pos, true);
-		return pos >= i && pos < i + q.length;
-	});
-	return true;
+	for(int i = 0; i < links.GetCount(); i++) {
+		const ItemInfo& q = links[i];
+		if(q.pos.y > my)
+			break;
+		int idx = term.GetPosAsIndex(q.pos, true);
+		if(pos >= idx && pos < idx + q.length) {
+			cursor = i;
+			break;
+		}
+	}
+	return cursor != oldcursor;
 }
 
 void Linkifier::Update()
@@ -127,33 +144,51 @@ void Linkifier::Scan()
 	if(!term.HasLinkifier() || term.HasFinder() || !term.IsVisible())
 		return;
 
+	auto& pm = GetHyperlinkPatterns();
+	int i = pm.Find(term.profilename);
+	if(i < 0)
+		return;
+	Vector<PatternInfo>& pats = pm[i];
+	if(FindMatch(pats, [](const PatternInfo& pi) { return bool(pi.regex); }) < 0)
+		return;
+
 	LTIMING("Linkifier::Scan");
 
+	WString text;
+
 	auto ScanRange = [&](VectorMap<int, VTLine>& m) {
-		WString text;
 		int offset = m.GetKey(0);
-		for(const auto& q : m)  // Unwrap the line...
-			text << q.ToWString();
-	
+		if(m.GetCount() == 1)
+			text = m[0].ToWString();
+		else {
+			text.Clear();
+			for(const auto& q : m)  // Unwrap the line...
+				text << q.ToWString();
+		}
+
 		if(text.IsEmpty())
 			return false;
-	
+
 		String s = ToUtf8(text);
-		for(const PatternInfo& pi : GetHyperlinkPatterns().Get(term.profilename)) {
-			RegExp r(pi.pattern);
+		bool ascii = s.GetLength() == text.GetLength();
+		for(PatternInfo& pi : pats) {
+			if(!pi.regex)
+				continue;
+			RegExp& r = *pi.regex;
 			while(r.GlobalMatch(s)) {
-				int o = r.GetOffset();
+				int o   = r.GetOffset();
+				int len = r.GetLength();
 				ItemInfo p;
 				p.pos.y  = offset;
-				p.pos.x  = Utf32Len(~s, o);
-				p.length = Utf32Len(~s + o, r.GetLength());
-				p.data   = s.Mid(o, r.GetLength());
+				p.pos.x  = ascii ? o : Utf32Len(~s, o);
+				p.length = ascii ? len : Utf32Len(~s + o, len);
+				p.data   = s.Mid(o, len);
 				links.Add(pick(p));
 			}
 		}
 		return false;
 	};
-	
+
 	term.GetPage().FetchRange(term.GetPageRange(), ScanRange);
 }
 
@@ -165,10 +200,11 @@ void Linkifier::OnHighlight(HighlightInfo& hl)
 	LTIMING("Linkifier::OnHighlight");
 
 	term.DoHighlight(links, hl, [this](HighlightInfo& hl) {
+		bool active = pos >= hl.posindex && pos < hl.posindex + hl.iteminfo->length;
+		dword data = active ? 0 : (dword) -1;
 		for(VTCell *cell : hl.highlighted) {
 			if(!cell->IsHypertext()) {
-				bool active = pos >= hl.posindex && pos < hl.posindex + hl.iteminfo->length;
-				cell->Hyperlink().data = active ? 0 : (dword) -1;
+				cell->Hyperlink().data = data;
 			}
 		}
 	});
@@ -257,6 +293,31 @@ void LinkifierSetup::Store(Profile& p) const
 VectorMap<String, Vector<PatternInfo>>& GetHyperlinkPatterns()
 {
 	return Single<VectorMap<String, Vector<PatternInfo>>>();
+}
+
+PatternInfo::PatternInfo(const PatternInfo& p)
+: cmd(p.cmd)
+, pattern(p.pattern)
+{
+	if(p.regex && !pattern.IsEmpty())
+		regex.Create(pattern);
+}
+
+PatternInfo::PatternInfo(const PatternInfo& p, int)
+: PatternInfo(p)
+{
+}
+
+PatternInfo& PatternInfo::operator=(const PatternInfo& p)
+{
+	if(this != &p) {
+		cmd = p.cmd;
+		pattern = p.pattern;
+		regex.Clear();
+		if(p.regex && !pattern.IsEmpty())
+			regex.Create(pattern);
+	}
+	return *this;
 }
 
 void PatternInfo::Jsonize(JsonIO& jio)

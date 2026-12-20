@@ -137,9 +137,20 @@ void Bobcat::ProcessEvents()
 	for(Terminal& t : terminals)
 		we.Add(*(t.pty), WAIT_READ | WAIT_IS_EXCEPTION);
 	we.Wait(clamp(settings.ptywaitinterval, 0, 100));
-	for(Terminal& t : terminals)
-		if(!t.Do())
-			RemoveTerminal(t);
+	bool removed = false;
+	terminals.RemoveIf([this, &removed](int i) {
+		Terminal& t = terminals[i];
+		if(!t.Do()) {
+			if(t.pty && t.pty->IsRunning())
+				t.Stop();
+			stack.Remove(t);
+			removed = true;
+			return true;
+		}
+		return false;
+	});
+	if(removed)
+		Sync();
 	Ctrl::ProcessEvents();
 }
 
@@ -476,6 +487,7 @@ void Bobcat::Sync()
 	stack.Wheel(settings.stackwheel);
 	stack.Animation(settings.stackanimation);
 	SyncBackground();
+	SyncTerminals();
 	SyncBrightness();
 	SyncNotifications();
 	SyncWindowTitle();
@@ -489,8 +501,10 @@ void Bobcat::SyncWindowTitle()
 		if(showtermtitle)
 			s << " [" << t->GetTitle() << "]";
 	}
-	navigator.Refresh();
-	tabbar.Refresh();
+	if(navigator.IsShown())
+		navigator.Refresh();
+	if(tabbar.IsShown())
+		tabbar.Refresh();
 	window.Title(s);
 }
 
@@ -513,7 +527,7 @@ void Bobcat::SyncBackground()
 
 	stack.NoBackground(bkimg);
 	for(int i = 0; i < stack.GetCount(); i++)
-		AsTerminal(stack[i]).Sync().NoBackground(bkimg);
+		AsTerminal(stack[i]).NoBackground(bkimg);
 }
 
 void Bobcat::SyncBrightness()
@@ -528,6 +542,12 @@ void Bobcat::SyncNotifications()
 {
 	tabbar.Sync();
 	navigator.Sync();
+}
+
+void Bobcat::SyncTerminals()
+{
+	for(int i = 0; i < stack.GetCount(); i++)
+		AsTerminal(stack[i]).Sync();
 }
 
 void Bobcat::SyncTerminalProfiles()
@@ -883,3 +903,4 @@ void SaveConfig(Bobcat& ctx)
 }
 
 }
+

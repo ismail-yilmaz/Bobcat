@@ -128,6 +128,7 @@ struct Bobcat : Pte<Bobcat> {
     void        SyncBackground();
     void        SyncBrightness();
     void        SyncNotifications();
+    void        SyncTerminals();
     void        SyncTerminalProfiles();
     
     void        MainMenu(Bar& menu);
