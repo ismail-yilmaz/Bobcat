@@ -7,14 +7,13 @@
 struct Navigator : ParentCtrl {
     Navigator(Bobcat& ctx);
     ~Navigator();
-    
+
     Navigator&    Show(bool ok = true);
     Navigator&    Hide();
     void          Search();
-	void          SetSearchResults(int n = 0);
+    void          SetSearchResults(int n = 0);
     int           SyncItemLayout();
     void          Sync();
-    void          SyncItemTitles();
     void          Animate();
     void          Layout() override;
 
@@ -25,15 +24,15 @@ struct Navigator : ParentCtrl {
     bool          Key(dword key, int count) override;
 
     int           GetCursor();
-    
+
     void          SwapItem(int i, int ii);
     void          SwapFirst();
     void          SwapLast();
     void          SwapPrev();
     void          SwapNext();
-    
+
     void          AnimateSwap(int i, int ii);
-    
+
     Event<Bar&>   WhenBar;
     Event<>       WhenClose;
     Event<Ctrl&>  WhenGotoItem;
@@ -46,22 +45,24 @@ struct Navigator : ParentCtrl {
         Event<Rect>  WhenFocus;
         Event<Ctrl&> WhenClose;
 
+        void         SyncClose();
         void         GotFocus() override;
         void         LostFocus() override;
         void         Paint(Draw& w) override;
+        void         LeftDown(Point pt, dword keyflags) override;
         void         LeftUp(Point pt, dword keyflags) override;
         void         MouseEnter(Point pt, dword keyflags) override;
         void         MouseLeave() override;
         void         DragAndDrop(Point pt, PasteClip& d) override;
         void         CancelMode() override;
         void         DragLeave() override;
-        
+
         Ptr<Terminal> ctrl;
         Image         img;
-        
+
     private:
-        Point         pos = {0, 0};
         bool          dnd:1;
+        bool          pressed:1;
     };
 
     enum TimerId
@@ -71,16 +72,16 @@ struct Navigator : ParentCtrl {
         TIMEID_COUNT
     };
 
-    bool        FilterItem(const Item& item);
-    
-    Bobcat&     ctx;
-    VScrollBar  sb;
-    bool        swapanim:1;
-    int         cursor;
+    bool          FilterItem(const Item& item);
+
+    Bobcat&       ctx;
+    VScrollBar    sb;
+    bool          swapanim:1;
     FrameLeft<DisplayCtrl>  icon;
     FrameRight<DisplayCtrl> status;
     FrameTop<WithNavigatorLayout<ParentCtrl>> bar;
-    Array<Item> items;
+    Array<Item>   items;
+    Ptr<Terminal> lastactive;
 };
 
 #endif

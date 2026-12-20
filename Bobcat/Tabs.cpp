@@ -26,8 +26,9 @@ static Rect GetTabCloseRect(const Rect& r)
 	return RectC(r.right - 24, r.top + (r.Height() - 16) / 2, 16, 16);
 }
 
-static WString ElideText(const String& s, const Font& f, int maxcx)
+static WString sNavElideText(const String& s, const Font& f, int maxcx)
 {
+	// TODO: Move to Utils.cpp
 	if(maxcx <= 0 || s.IsEmpty())
 		return WString();
 
@@ -154,6 +155,13 @@ void TabBar::Animate()
 void TabBar::Layout()
 {
 	Sync();
+}
+
+void TabBar::State(int reason)
+{
+	ParentCtrl::State(reason);
+	if(reason == SHOW)
+		Animate();
 }
 
 Rect TabBar::GetCloseRect(int i) const
@@ -408,7 +416,7 @@ struct StdTabDisplayCls : Display
 					Image mimg = isprog ? info.mimg : Colorize(info.mimg, msgink);
 					w.DrawImage(tx + (iconcol - mcx) / 2, sy + (sh - mcy) / 2, mimg);
 				}
-				WString msg = ElideText(info.msg, sfont, maxtx);
+				WString msg = sNavElideText(info.msg, sfont, maxtx);
 				w.DrawText(textx, sy + (sh - sfont.GetCy()) / 2, msg, sfont, msgink);
 			}
 		}
@@ -417,7 +425,7 @@ struct StdTabDisplayCls : Display
 			w.DrawImage(tx + (iconcol - icx) / 2, ty + (th - icy) / 2, info.icon);
 
 		Color titleink = info.focus ? surfink : info.hover ? Blend(surfink, paper, 28) : Blend(ink, paper, 76);
-		WString title = ElideText(info.title, tfont, maxtx);
+		WString title = sNavElideText(info.title, tfont, maxtx);
 		w.DrawText(textx, ty + (th - tfont.GetCy()) / 2, title, tfont, titleink);
 	}
 };

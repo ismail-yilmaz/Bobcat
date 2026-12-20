@@ -22,6 +22,7 @@ struct TabBar : ParentCtrl {
     void         Paint(Draw& w) override;
     void         Animate();
     void         Layout() override;
+    void         State(int reason) override;
     void         Sync();
     void         LeftDown(Point p, dword keyflags) override;
     void         LeftUp(Point p, dword keyflags) override;
