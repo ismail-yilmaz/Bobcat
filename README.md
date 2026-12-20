@@ -173,12 +173,17 @@ Clone the repository and configure it as a U++ assembly/nest. Refer to the U++ [
 </details>
 
 ---
-
 ## Videos
 
 **Drag-and-Drop Inline Image Extraction:** Grab any inline image directly from the terminal and drop it into an external application. Even if the image is clipped or partially overwritten in the viewport, the full undamaged image is exported.
 
 https://github.com/user-attachments/assets/df99ac55-b89a-4c67-baca-73c6f3677373
+
+---
+
+**Application Status Protocol (OSC 7501) and Vertical Tabs in Action:** Monitor running applications directly in the vertical tab bar with live progress indicators, spinners, and status icons. Alerts for errors, input prompts, completion, and privilege escalation flash immediately, even on background tabs.
+
+https://github.com/user-attachments/assets/60afeaf6-6003-431a-9c13-d915f93cf16e
 
 ---
 
