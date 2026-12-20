@@ -6,41 +6,41 @@
 
 class Finder : public Moveable<Finder> {
 public:
-	typedef Finder CLASSNAME;
-	
+    typedef Finder CLASSNAME;
+
     enum class Mode { CaseSensitive, CaseInsensitive, Regex };
-    
-	Finder(Terminal& t);
-	virtual ~Finder();
-	
-	Finder&     SetLimit(int n);
-	
-	Finder&     SetMode(Mode m);
-	Finder&     CaseSensitive();
-	Finder&     CaseInsensitive();
-	Finder&     Regex();
-	
-	bool        IsCaseSensitive() const;
-	bool        IsCaseInsensitive() const;
-	bool        IsRegex() const;
 
-	bool		Find(const WString& text, bool co = false);
-	bool        OnSearch(const VectorMap<int, WString>& m, const WString& s);
+    Finder(Terminal& t);
+    virtual ~Finder();
 
-	const SortedIndex<ItemInfo>& GetItems() const;
-	
-	const ItemInfo& Get(int i);
-	const ItemInfo& operator[](int i);
-	
-	int         GetCount() const;
-	bool        HasFound() const;
+    Finder&     SetLimit(int n);
 
-	void		Clear();
-	
-	void        Cancel();
-	bool        IsCanceled() const;
+    Finder&     SetMode(Mode m);
+    Finder&     CaseSensitive();
+    Finder&     CaseInsensitive();
+    Finder&     Regex();
 
-	void        SetConfig(const Profile& p);
+    bool        IsCaseSensitive() const;
+    bool        IsCaseInsensitive() const;
+    bool        IsRegex() const;
+
+    bool        Find(const WString& text, bool co = false);
+    bool        OnSearch(const VectorMap<int, WString>& m, const WString& s);
+
+    const SortedIndex<ItemInfo>& GetItems() const;
+
+    const ItemInfo& Get(int i);
+    const ItemInfo& operator[](int i);
+
+    int         GetCount() const;
+    bool        HasFound() const;
+
+    void        Clear();
+
+    void        Cancel();
+    bool        IsCanceled() const;
+
+    void        SetConfig(const Profile& p);
 
     struct Config {
         Config();
@@ -54,18 +54,23 @@ public:
         bool    parallelize;
         WithDeepCopy<Vector<String>> patterns;
     };
-    
+
 private:
     bool        BasicSearch(const VectorMap<int, WString>& m, const WString& s);
     bool        RegexSearch(const VectorMap<int, WString>& m, const WString& s);
 
-    SortedIndex<ItemInfo> foundtext;
-    
     Terminal&   term;
-	Mode        mode;
-	int         limit;
-	bool        cancel:1;
+    Mode        mode;
+    int         limit;
+    Atomic      cancel;
+    bool        parallel:1;
     SpinLock    lock;
+
+    SortedIndex<ItemInfo> foundtext;
+    WString     searchtext;
+    String      regexpattern;
+    One<RegExp> searchregex;
+    Vector<One<RegExp>> regexpool;
 };
 
 class FinderBar : public Finder, public FrameTB<WithFinderBarLayout<ParentCtrl>>
@@ -77,7 +82,7 @@ public:
     virtual ~FinderBar();
 
     void        SetConfig(const Profile& p);
-    
+
     void        SetData(const Value& v) override;
     Value       GetData() const override;
     void        FrameLayout(Rect& r) override;
@@ -97,22 +102,22 @@ public:
     void        End();
     void        Goto(int i);
 
-	void		Undo();
-	void        Cut();
-	void		Copy();
-	void		Paste();
-	void		SelectAll();
-	
+    void        Undo();
+    void        Cut();
+    void        Copy();
+    void        Paste();
+    void        SelectAll();
+
     void        SetSearchMode(const String& mode);
 
     void        CheckCase();
     void        IgnoreCase();
     void        CheckPattern();
-    
+
     void        ShowAll(bool b = true);
 
     void        Co(bool b = true);
-  
+
     void        Sync();
 
     void        Search();
@@ -126,9 +131,7 @@ public:
 
 private:
 
-	void       Search0(const WString& txt);
-	
-    SortedIndex<ItemInfo> foundtext;
+    void       Search0(const WString& txt);
 
     struct Harvester {
         Harvester(FinderBar& f);
@@ -158,7 +161,7 @@ private:
 class FinderSetup : public WithFinderProfileLayout<ParentCtrl> {
 public:
     typedef FinderSetup CLASSNAME;
-    
+
     FinderSetup();
 
     void        Sync();

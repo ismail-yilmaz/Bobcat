@@ -22,7 +22,8 @@ Finder::Finder(Terminal& t)
 : term(t)
 , mode(Finder::Mode::CaseSensitive)
 , limit(SEARCH_MAX)
-, cancel(false)
+, cancel(0)
+, parallel(false)
 {
 }
 
@@ -80,81 +81,104 @@ bool Finder::Find(const WString& text, bool co)
 	Clear();
 	if(text.IsEmpty())
 		return false;
-	
-	if(co) {
+
+	parallel = co;
+	if(IsRegex())
+		regexpattern = text.ToString();
+	else
+		searchtext = IsCaseInsensitive() ? ToLower(text) : text;
+
+	if(co)
 		term.CoFind(~text, false, THISFN(OnSearch));
-	}
 	else {
+		if(IsRegex())
+			searchregex.Create(regexpattern);
 		term.Find(~text, false, THISFN(OnSearch));
 	}
+
+	parallel = false;
+	searchtext.Clear();
+	regexpattern.Clear();
+	searchregex.Clear();
+	SpinLock::Lock __(lock);
+	regexpool.Clear();
 	return HasFound();
 }
 
 bool Finder::BasicSearch(const VectorMap<int, WString>& m, const WString& s)
 {
-	int slen = s.GetLength();
+	const WString& key = searchtext.IsEmpty() ? s : searchtext;
+	int slen = key.GetLength();
 	if(!slen)
 		return false;
-	
-	int offset = m.GetKey(0);
-	
-	LTIMING("BasicSearch");
-	
-	bool tolower = IsCaseInsensitive();
-	
-	WString searchstr = tolower ? ToLower(s) : s;
-	int firstchr = searchstr[0];
 
-	auto ScanText = [&](SortedIndex<ItemInfo>& v, int limit) {
-		for(int row = 0, i = 0; row < m.GetCount(); row++) {
-			const WString& line = m[row];
-			int line_len = line.GetLength();
-			for(int col = 0; col < line_len; col++, i++) {
-				if(IsCanceled())
-					return true;
-				int a = line[col];
+	int offset = m.GetKey(0);
+
+	LTIMING("BasicSearch");
+
+	bool tolower = IsCaseInsensitive();
+	int firstchr = key[0];
+	Vector<ItemInfo> hits;
+	bool full = false;
+
+	for(int row = 0, i = 0; row < m.GetCount() && !full; row++) {
+		if(IsCanceled())
+			return true;
+		const WString& line = m[row];
+		int line_len = line.GetLength();
+		for(int col = 0; col < line_len; col++, i++) {
+			int a = line[col];
+			if(tolower)
+				a = ToLower(a);
+			if(a != firstchr)
+				continue;
+			int trow = row, tcol = col, tlen = slen, midx = 0;
+			const WString *tl = &line;
+			int tllen = line_len;
+			while(tlen > 0 && trow < m.GetCount()) {
+				if(tcol >= tllen) {
+					if(++trow >= m.GetCount())
+						break;
+					tl = &m[trow];
+					tllen = tl->GetLength();
+					tcol = 0;
+					continue;
+				}
+				int c = (*tl)[tcol];
 				if(tolower)
-					a = ToLower(a);
-				if(a == firstchr) {
-					int trow = row, tcol = col, tlen = slen, match_idx = 0;
-					while(tlen > 0 && trow < m.GetCount()) {
-						int c = m[trow][tcol];
-						if(tolower) {
-							c = ToLower(c);
-						}
-						if(c == searchstr[match_idx]) {
-							tlen--;
-							match_idx++;
-						}
-						else {
-							break;
-						}
-						if(tcol + 1 < m[trow].GetLength()) {
-							tcol++;
-						}
-						else {
-							trow++;
-							tcol = 0;
-						}
-					}
-					if(!tlen) {
-						ItemInfo q;
-						q.pos.y = offset;
-						q.pos.x = i;
-						q.length = slen;
-						lock.Enter();
-						v.Add(q);
-						lock.Leave();
-						if(v.GetCount() == limit)
-							return true;
-					}
+					c = ToLower(c);
+				if(c != key[midx])
+					break;
+				tlen--;
+				midx++;
+				tcol++;
+			}
+			if(!tlen) {
+				ItemInfo q;
+				q.pos.y = offset;
+				q.pos.x = i;
+				q.length = slen;
+				hits.Add(pick(q));
+				if(hits.GetCount() >= limit) {
+					full = true;
+					break;
 				}
 			}
 		}
-		return false;
-	};
-	
-	return ScanText(foundtext, limit);
+	}
+
+	if(!hits.IsEmpty()) {
+		SpinLock::Lock __(lock);
+		int rem = limit - foundtext.GetCount();
+		if(rem <= 0)
+			return true;
+		int n = min(rem, hits.GetCount());
+		for(int j = 0; j < n; j++)
+			foundtext.Add(pick(hits[j]));
+		return foundtext.GetCount() >= limit;
+	}
+
+	return false;
 }
 
 bool Finder::RegexSearch(const VectorMap<int, WString>& m, const WString& s)
@@ -166,30 +190,75 @@ bool Finder::RegexSearch(const VectorMap<int, WString>& m, const WString& s)
 
 	for(const WString& ss : m)
 		total += ss.GetLength();
-		
+
 	if(total == 0)
 		return false;
-		
+
 	String ln;
-	ln.Reserve(total * 2); // Heuristic for average UTF-8 sizing to prevent reallocations
-	for(const WString& ss : m)
-		ln << ToUtf8(ss);
+	if(m.GetCount() == 1)
+		ln = ToUtf8(m[0]);
+	else {
+		ln.Reserve(total * 2); // Heuristic for average UTF-8 sizing to prevent reallocations
+		for(const WString& ss : m)
+			ln << ToUtf8(ss);
+	}
 
-	RegExp r(s.ToString());
+	One<RegExp> local;
+	RegExp *r = nullptr;
+	if(parallel) {
+		{
+			SpinLock::Lock __(lock);
+			if(!regexpool.IsEmpty()) {
+				local = pick(regexpool.Top());
+				regexpool.Drop();
+			}
+		}
+		if(!local)
+			local.Create(regexpattern.IsEmpty() ? s.ToString() : regexpattern);
+		r = ~local;
+	}
+	else
+	if(searchregex)
+		r = ~searchregex;
+	else {
+		local.Create(s.ToString());
+		r = ~local;
+	}
 
-	while(r.GlobalMatch(ln)) {
+	bool ascii = ln.GetLength() == total;
+	bool exhausted = true;
+	Vector<ItemInfo> hits;
+
+	while(r->GlobalMatch(ln)) {
 		if(IsCanceled())
 			return true;
+		int o   = r->GetOffset();
+		int len = r->GetLength();
 		ItemInfo a;
-		int o = r.GetOffset();
-		a.pos.y = offset;
-		a.pos.x = Utf32Len(~ln, o);
-		a.length = Utf32Len(~ln + o, r.GetLength());
-		lock.Enter();
-		foundtext.Add(a);
-		lock.Leave();
-		if(foundtext.GetCount() == limit)
-			return true;
+		a.pos.y  = offset;
+		a.pos.x  = ascii ? o   : Utf32Len(~ln, o);
+		a.length = ascii ? len : Utf32Len(~ln + o, len);
+		hits.Add(pick(a));
+		if(hits.GetCount() >= limit) {
+			exhausted = false;
+			break;
+		}
+	}
+
+	bool ret = parallel && exhausted && local;
+	if(!hits.IsEmpty() || ret) {
+		SpinLock::Lock __(lock);
+		if(ret)
+			regexpool.Add(pick(local));
+		if(!hits.IsEmpty()) {
+			int rem = limit - foundtext.GetCount();
+			if(rem <= 0)
+				return true;
+			int n = min(rem, hits.GetCount());
+			for(int j = 0; j < n; j++)
+				foundtext.Add(pick(hits[j]));
+			return foundtext.GetCount() >= limit;
+		}
 	}
 
 	return false;
@@ -230,17 +299,17 @@ void Finder::Clear()
 {
 	SpinLock::Lock __(lock);
 	foundtext.Clear();
-	cancel = false;
+	cancel = 0;
 }
 
 void Finder::Cancel()
 {
-	cancel = true;
+	cancel = 1;
 }
 
 bool Finder::IsCanceled() const
 {
-	return cancel;
+	return cancel != 0;
 }
 
 Finder::Config::Config()
@@ -392,7 +461,7 @@ void FinderBar::Next()
 
 void FinderBar::Prev()
 {
-	if(int n = GetCount(); n >= 0) {
+	if(int n = GetCount(); n > 0) {
 		index = clamp(--index, 0, n - 1);
 		Goto(index);
 	}
@@ -400,7 +469,7 @@ void FinderBar::Prev()
 
 void FinderBar::Begin()
 {
-	if(int n = GetCount(); n >= 0) {
+	if(int n = GetCount(); n > 0) {
 		index = 0;
 		Goto(index);
 	}
@@ -408,7 +477,7 @@ void FinderBar::Begin()
 
 void FinderBar::End()
 {
-	if(int n = GetCount(); n >= 0) {
+	if(int n = GetCount(); n > 0) {
 		index = n - 1;
 		Goto(index);
 	}
@@ -416,32 +485,35 @@ void FinderBar::End()
 
 void FinderBar::SetSearchMode(const String& mode)
 {
-	SetMode(decode(mode,
+	Mode m = decode(mode,
 			"regex", Finder::Mode::Regex,
 				"insensitive", Finder::Mode::CaseInsensitive,
-					/* sensitive */		Finder::Mode::CaseSensitive));
-	Sync();
-}
+					/* sensitive */ Finder::Mode::CaseSensitive);
 
+	if((m == Mode::Regex && !IsRegex())
+	|| (m == Mode::CaseInsensitive && !IsCaseInsensitive())
+	|| (m == Mode::CaseSensitive && !IsCaseSensitive())) {
+		SetMode(m);
+		if(term.HasFinder())
+			Sync();
+	}
+}
 void FinderBar::CheckCase()
 {
 	CaseSensitive();
 	Search();
-	Sync();
 }
 
 void FinderBar::IgnoreCase()
 {
 	CaseInsensitive();
 	Search();
-	Sync();
 }
 
 void FinderBar::CheckPattern()
 {
 	Regex();
 	Search();
-	Sync();
 }
 
 void FinderBar::ShowAll(bool b)
@@ -454,7 +526,6 @@ void FinderBar::Co(bool b)
 {
 	co = b;
 	Search();
-	Sync();
 }
 
 void FinderBar::Undo()
@@ -532,10 +603,13 @@ void FinderBar::Sync()
 {
 	int cnt = GetCount();
 	index = clamp(index, 0, max(0, cnt - 1));
-	bool err = !IsNull(~text) && !cnt;
+
+	bool hasquery = !IsNull(~text);
+	bool err = hasquery && !cnt;
+	
 	String s;
 	if(!err) {
-		if(!IsNull(~text))
+		if(hasquery)
 			s << (cnt ? index + 1 : 0) << "/" << cnt << " ";
 		if(IsCaseSensitive()) {
 			s << "C ";
@@ -575,7 +649,9 @@ void FinderBar::Sync()
 	end.Enable(b);
 	end.Width(q2 * minsz);
 	text.Error(err);
-	term.Refresh();
+
+	if(term.HasFinder())
+		term.Refresh();
 }
 
 void FinderBar::Search0(const WString& txt)
@@ -600,7 +676,7 @@ void FinderBar::Search(const WString& txt)
 
 void FinderBar::Update()
 {
-	if(term.HasFinder())
+	if(term.HasFinder() && (term.IsSearching() || !IsNull(~text) || HasFound()))
 		Search();
 }
 
@@ -616,27 +692,22 @@ void FinderBar::SaveToClipboard()
 
 void FinderBar::OnHighlight(HighlightInfo& hl)
 {
-	if(!term.HasFinder() || term.IsSearching() || !HasFound() || index < 0)
+	if(!term.HasFinder() || term.IsSearching() || !HasFound() || index < 0 || index >= GetCount())
 		return;
 
 	LTIMING("FinderBar::OnHighlight");
 
+	const ItemInfo& p = Get(index);
 	hl.adjusted = true;
 	term.DoHighlight(GetItems(), hl, [&](HighlightInfo& hl) {
-		const ItemInfo& p = Get(index);
 		const ItemInfo* q = hl.iteminfo;
-		int   o = hl.offset;
-		for(VTCell *cell : hl.highlighted) {
-			if(q->pos.y == p.pos.y && q->pos.x + o == p.pos.x + o) {
-				cell->Normal()
-					.Ink(term.highlight[1]).Paper(term.highlight[3]);
-			}
-			else
-			if(showall) {
-				cell->Normal()
-					.Ink(term.highlight[0]).Paper(term.highlight[2]);
-			}
-		}
+		bool cur = q->pos.y == p.pos.y && q->pos.x == p.pos.x;
+		if(!cur && !showall)
+			return;
+		const Color& ink   = term.highlight[cur ? 1 : 0];
+		const Color& paper = term.highlight[cur ? 3 : 2];
+		for(VTCell *cell : hl.highlighted)
+			cell->Normal().Ink(ink).Paper(paper);
 	});
 }
 
@@ -673,28 +744,40 @@ bool FinderBar::Harvester::Reap(Stream& s)
 	pi.Title(t_("Harvester"));
 	pi.Set(0, finder.GetCount());
 	const char *status = t_("Saved %d of %d item(s). [%s]");
+	const SortedIndex<ItemInfo>& items = finder.GetItems();
+	WString txt;
+	ItemInfo dummy;
 	finder.term.Find(~finder.text, false, [&](const VectorMap<int, WString>& m, const WString& /* NIL*/) {
-		WString txt;
-		for(const WString& s : m)
-			txt << s;
+		dummy.pos.y = m.GetKey(0);
+		int i = items.Find(dummy);
+		if(i < 0)
+			return false;
+		if(m.GetCount() == 1)
+			txt = m[0];
+		else {
+			txt.Clear();
+			for(const WString& line : m)
+				txt << line;
+		}
 		if(txt.IsEmpty())
 			return false;
 		String reaped;
-		for(const ItemInfo& a : finder.GetItems()) {
-			if(m.GetKey(0) != a.pos.y)
-				continue;
+		do {
 			if((aborted = pi.StepCanceled()))
 				return true;
+			const ItemInfo& a = items[i];
 			String q = ToUtf8(txt.Mid(a.pos.x, a.length));
 			if(!q.IsEmpty())
 				reaped << (format == Fmt::Csv ? CsvString(q) : q) << delimiter;
+			i = items.FindNext(i);
 		}
+		while(i >= 0);
 		if(!reaped.IsEmpty()) {
 			reaped.TrimEnd(delimiter);
 			s.Put(reaped);
 			s.PutCrLf();
+			pi.SetText(Upp::Format(status, pi.GetPos(), pi.GetTotal(), FormatFileSize(s.GetSize())));
 		}
-		pi.SetText(Upp::Format(status, pi.GetPos(), pi.GetTotal(), FormatFileSize(s.GetSize())));
 		return false;
 	});
 	s.Close();

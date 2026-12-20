@@ -1074,26 +1074,33 @@ void Terminal::DoHighlight(const SortedIndex<ItemInfo>& items, HighlightInfo& hl
 
 	LTIMING("Terminal::DoHighlight");
 
+	if(!hl.line || hl.line->IsEmpty())
+		return;
+
 	auto ScanCells = [&](const ItemInfo& q) {
 		int col = 0;
+		int b = q.pos.x + hl.offset;
+		int e = b + q.length;
 		hl.iteminfo = &q;
 		for(VTLine& l : *hl.line) {
 			for(VTCell& c : l) {
 				if(c.IsSpecial()) // offset special values (e.g. double width char trail)
 					continue;
-				if(q.pos.x + hl.offset <= col && col < q.pos.x + hl.offset + q.length) {
+				if(b <= col && col < e)
 					hl.highlighted.Add(&c);
-				}
 				else
 				if(!hl.highlighted.IsEmpty()) {
 					cb(hl);
 					hl.highlighted.Clear();
+					return;
 				}
 				col++;
 			}
 		}
-		if(!hl.highlighted.IsEmpty())
+		if(!hl.highlighted.IsEmpty()) {
 			cb(hl);
+			hl.highlighted.Clear();
+		}
 	};
 
 	ItemInfo dummy;
@@ -1139,40 +1146,58 @@ bool Terminal::GetWordSelection(const Point& pt, Point& pl, Point& ph) const
 
 bool Terminal::GetWordSelectionByPattern(const Point& pt, Point& pl, Point& ph) const
 {
-	const String& sp = GetWordSelectionPatterns().Get(profilename);
-	if(IsNull(sp))
+	const auto& pats = GetWordSelectionPatterns();
+	int pi = pats.Find(profilename);
+	if(pi < 0 || IsNull(pats[pi]))
 		return false;
 
 	pl = ph = pt;
 
 	const VTPage& page = TerminalCtrl::GetPage();
 	int linespan = 0, maxlinespan = max(1, (2048 / GetPageSize().cx) / 2);
+	int ptcol = pt.x - GetOffset(page.FetchLine(pt.y), 0, pt.x);
+	int prevfirst = -1, prevrows = 0;
+
+	RegExp r(pats[pi]);
+	VectorMap<int, VTLine> m;
+	WString q;
+
+	auto fn = [&](int n, const VTLine& l) {
+		m.Add(n, clone(l));
+		return false;
+	};
 
 	while(linespan < maxlinespan) {
-		VectorMap<int, VTLine> m;
-		auto fn = [&](int n, const VTLine& l) {
-			m.Add(n, clone(l));
-			return false;
-		};
+		m.Clear();
 		page.FetchLine(pt.y, fn, ++linespan);
 
-		WString q;
-		for(const VTLine& l : m)
-			q << l.ToWString();
+		if(m.IsEmpty())
+			return false;
+		if(m.GetCount() == prevrows && m.GetKey(0) == prevfirst)
+			break;
+		prevfirst = m.GetKey(0);
+		prevrows  = m.GetCount();
+
+		if(m.GetCount() == 1)
+			q = m[0].ToWString();
+		else {
+			q.Clear();
+			for(const VTLine& l : m)
+				q << l.ToWString();
+		}
 
 		if(q.IsEmpty())
 			return false;
 
-		int pos = GetLength(page, m.GetKey(0), pt.y);
-		pos += pt.x - GetOffset(page.FetchLine(pt.y), 0, pt.x);
-
-		RegExp r(sp);
+		int pos = GetLength(page, m.GetKey(0), pt.y) + ptcol;
 		String s = ToUtf8(q);
+		bool ascii = s.GetLength() == q.GetLength();
 
 		while(r.GlobalMatch(s)) {
-			int o = r.GetOffset();
-			int begin = Utf32Len(~s, o);
-			int end   = begin + Utf32Len(~s + o, r.GetLength());
+			int o   = r.GetOffset();
+			int len = r.GetLength();
+			int begin = ascii ? o : Utf32Len(~s, o);
+			int end   = begin + (ascii ? len : Utf32Len(~s + o, len));
 			if(pos >= begin && pos < end) {
 				for(int col = 0, row = 0, offset = 0; row < m.GetCount(); row++) {
 					const VTLine& l = m[row];
@@ -1182,7 +1207,6 @@ bool Terminal::GetWordSelectionByPattern(const Point& pt, Point& pl, Point& ph) 
 							pl.x = j;
 							pl.y = m.GetKey(row);
 						}
-						else
 						if(col == end - 1 + offset) { // selection
 							ph.x = 1 + j;
 							ph.y = m.GetKey(row);
@@ -1499,7 +1523,7 @@ void Terminal::ProgressBar::Show(int percent)
 	timer.Kill();
 	if(IsNull(percent)) { // "Busy" mode...
 		Set(0, 0);
-		timer.Set(-12, [this] { if(IsShown()) static_cast<ProgressIndicator&>(*this)++; });
+		timer.Set(-33, [this] { if(IsShown()) static_cast<ProgressIndicator&>(*this)++; });
 	}
 	else
 		Set(percent, 100);

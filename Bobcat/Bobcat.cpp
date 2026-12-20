@@ -224,10 +224,10 @@ void Bobcat::Settings()
 	settingspane.imagemode.Add("tiled", t_("Tiled"));
 	settingspane.direction.GoBegin();
 
-	for(auto& ch : GetAllGuiThemes()) {
+	for(auto& ch : GetAllGuiThemes())
 		settingspane.chstyle.Add(ch.b, ch.c);
-		settingspane.chstyle.GoBegin();
-	}
+	settingspane.chstyle.GoBegin();
+
 
 	settingspane.chstyle.WhenAction = [&] {
 		LoadGuiTheme(~settingspane.chstyle);
@@ -553,10 +553,9 @@ void Bobcat::SyncTerminals()
 void Bobcat::SyncTerminalProfiles()
 {
 	if(VectorMap<String, Profile> v; LoadProfiles(v)) {
-		for(const Profile& p : v.GetValues()) {
-			for(Terminal* t : GetTerminalGroup(p)) {
-				t->SetProfile(p, true); // hot-reload
-			}
+		for(Terminal& t : terminals) {
+			if(int i = v.Find(t.profilename); i >= 0)
+				t.SetProfile(v[i], true); // hot-reload
 		}
 	}
 }
