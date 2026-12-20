@@ -8,17 +8,59 @@
 
 namespace Upp {
 
+static int GetTabHeight()
+{
+	return GetStdFontCy() * 2 + 12;
+}
+
+static Font GetTabSubFont()
+{
+	int fh = StdFont().GetHeight();
+	if(fh <= 0)
+		fh = GetStdFontCy();
+	return StdFont().Height(max(8, fh * 85 / 100));
+}
+
+static Rect GetTabCloseRect(const Rect& r)
+{
+	return RectC(r.right - 24, r.top + (r.Height() - 16) / 2, 16, 16);
+}
+
+static WString ElideText(const String& s, const Font& f, int maxcx)
+{
+	if(maxcx <= 0 || s.IsEmpty())
+		return WString();
+
+	WString ws = s.ToWString();
+	if(GetTextSize(ws, f).cx <= maxcx)
+		return ws;
+
+	const WString ell(wchar(0x2026), 1);
+	if(GetTextSize(ell, f).cx >= maxcx)
+		return ell;
+
+	int lo = 0, hi = ws.GetCount();
+	while(lo < hi) {
+		int mid = (lo + hi + 1) / 2;
+		if(GetTextSize(ws.Left(mid) + ell, f).cx <= maxcx)
+			lo = mid;
+		else
+			hi = mid - 1;
+	}
+	return lo > 0 ? ws.Left(lo) + ell : ell;
+}
+
 TabBar::TabBar(Bobcat& ctx_)
 : ctx(ctx_)
 , pos(-1, -1)
 , cursor(-1)
-, tabcy(GetStdFontCy() * 2 + 12)
+, tabcy(GetTabHeight())
 , tabswidth(200)
 , closetab(-1)
 , pressed(false)
 , dnd(false)
 {
-	sframe.Left(SizePos(), 200).Hide();
+	sframe.Left(SizePos(), tabswidth).Hide();
 	sb.WhenScroll = [this] { Refresh(); };
 	AddFrame(sb.AutoHide());
 	WhenClose = THISFN(OnClose);
@@ -29,11 +71,14 @@ TabBar::TabBar(Bobcat& ctx_)
 void TabBar::Paint(Draw& w)
 {
 	Size sz = GetSize();
-	w.DrawRect(sz, SColorFace());
+	Color face = SColorFace();
+	w.DrawRect(sz, face);
+
 	int q = ctx.stack.GetCursor();
+	int count = ctx.stack.GetCount();
 
 	w.Clip(sz);
-	for(int i = 0, sc = sb; i < ctx.stack.GetCount(); i++) {
+	for(int i = 0, sc = sb; i < count; i++) {
 		Terminal& term = AsTerminal(ctx.stack[i]);
 		int y = i * tabcy - sc;
 
@@ -55,13 +100,21 @@ void TabBar::Paint(Draw& w)
 
 		SetStatusDisplayInfo(term, info, false);
 
-		if(info.hover & !dnd) {
+		if((info.hover || info.focus) && !dnd) {
 			bool pressedbtn = (closetab == i);
-			bool hot = GetCloseRect(i).Contains(pos);
+			bool hot = info.hover && GetCloseRect(i).Contains(pos);
 			info.state = pressedbtn ? CTRL_PRESSED : hot ? CTRL_HOT : CTRL_NORMAL;
 		}
 
-		StdTabDisplay().Paint(w, rect, RawToValue(info), SColorText, SColorFace, 0);
+		StdTabDisplay().Paint(w, rect, RawToValue(info), SColorText, face, 0);
+
+		bool showsep = (i + 1 < count)
+					&& (i != q) && (i + 1 != q)
+					&& (i != cursor) && (i + 1 != cursor);
+		if(showsep) {
+			Color sepc = Blend(face, SColorShadow(), 110);
+			w.DrawRect(4, y + tabcy - 1, max(0, sz.cx - 8), 1, sepc);
+		}
 	}
 	w.End();
 }
@@ -74,12 +127,16 @@ void TabBar::Animate()
 	}
 
 	auto HasAnim = [&](const Ctrl& c) -> bool {
-		Terminal& t  = AsTerminal(const_cast<Ctrl&>(c));
+		Terminal& t = AsTerminal(const_cast<Ctrl&>(c));
 		ProgramInfo pinfo = GetProgramInfo(t);
 		return !t.IsRunning()
 			 || t.IsRoot()
+			 || t.IsFailure()
+			 || t.IsAsking()
 			 || t.InProgress()
 			 || pinfo.IsWorking()
+			 || pinfo.IsError()
+			 || pinfo.IsBlocked()
 			 || pinfo.IsUrgent();
 	};
 
@@ -101,34 +158,34 @@ void TabBar::Layout()
 
 Rect TabBar::GetCloseRect(int i) const
 {
-	return RectC(GetSize().cx - 24, i * tabcy - sb + (tabcy - 16) / 2, 16, 16);
+	return GetTabCloseRect(RectC(0, i * tabcy - sb, GetSize().cx, tabcy));
 }
 
 void TabBar::SyncSb()
 {
-	sb.SetTotal(ctx.stack.GetCount() * tabcy);
-	sb.SetPage(GetSize().cy);
+	int count = ctx.stack.GetCount();
+	int page = GetSize().cy;
+	sb.SetTotal(count * tabcy);
+	sb.SetPage(page);
 
 	int q = ctx.stack.GetCursor();
-	if(q >= 0 && q < ctx.stack.GetCount()) {
+	if(q >= 0 && q < count) {
 		int y = q * tabcy;
-		int page = GetSize().cy;
 		if(y < (int)sb)
 			sb = y;
 		else
-		if(y + tabcy > sb + page)
-			sb = max(y, y + tabcy - page);
+		if(y + tabcy > (int)sb + page)
+			sb = min(y, y + tabcy - page);
 	}
 }
 
 int TabBar::GetTab(Point p) const
 {
 	Size sz = GetSize();
-	if(p.x >= 0 && p.x < sz.cx) {
-		int i = (p.y + sb) / tabcy;
-		if(i >= 0 && i < ctx.stack.GetCount()) {
+	if(p.x >= 0 && p.x < sz.cx && p.y + (int)sb >= 0) {
+		int i = (p.y + (int)sb) / tabcy;
+		if(i >= 0 && i < ctx.stack.GetCount())
 			return i;
-		}
 	}
 	return -1;
 }
@@ -152,7 +209,7 @@ void TabBar::LeftDown(Point p, dword keyflags)
 
 	int h = GetTab(p);
 	if(h >= 0) {
-		if(GetCloseRect(h).Contains(p)) {
+		if((h == cursor || h == ctx.stack.GetCursor()) && GetCloseRect(h).Contains(p)) {
 			closetab = h;
 			Refresh();
 			return;
@@ -244,6 +301,8 @@ void TabBar::MouseLeave()
 
 void TabBar::Sync()
 {
+	tabcy = GetTabHeight();
+
 	auto type = decode(
 		ctx.settings.tabsalignment, "right",
 		SplitterFrame::RIGHT,
@@ -277,64 +336,89 @@ struct StdTabDisplayCls : Display
 	void Paint(Draw& w, const Rect& r, const Value& q, Color ink, Color paper, dword style) const override
 	{
 		const DisplayInfo& info = q.To<DisplayInfo>();
-		if(IsNull(info.title))
+		if(r.IsEmpty())
 			return;
 
 		const Button::Style& z = Button::StyleNormal();
-
-		if(info.hover || info.focus)
-			ChPaint(w, r, z.look[info.hover ? CTRL_HOT : CTRL_NORMAL]);
-
-		Color cc = info.focus ? SColorHighlight : SColorShadow;
-		Color barc = cc;
-		if(info.urgent && info.showmsg && !IsNull(info.msgcolor))
-			barc = info.msgcolor;
-
-		w.DrawRect(r.left + 3, r.top + 6, 4, r.Height() - 12, barc);
-
-		int tx = r.left + 15;
-		int cx = max(0, r.right - 32 - tx);
+		Color accent = SColorHighlight();
 
 		if(info.dnd) {
+			ChPaint(w, r, Colorize(z.look[CTRL_HOT], accent));
 			const Image& dico = Images::DropClipHD();
-			ChPaint(w, r, Colorize(z.look[CTRL_NORMAL], SColorHighlight));
 			w.DrawImage(r.CenterRect(min(dico.GetSize(), r.GetSize())), dico);
+			return;
 		}
 
+		// Tab surface
+		int surfstate = info.hover ? CTRL_HOT : CTRL_NORMAL;
+		Color surfink = ink;
+		if(info.focus || info.hover) {
+			ChPaint(w, r, z.look[surfstate]);
+			surfink = Nvl(z.textcolor[surfstate], ink);
+		}
+
+		// Left accent / alert indicator
+		bool hasalert = !IsNull(info.msgcolor) && !info.msg.IsEmpty()
+					 && (info.urgent || info.msgcolor == SRed() || info.msgcolor == Yellow());
+		Color cc = info.focus ? accent : SColorShadow();
+		Color barc = (hasalert && info.showmsg) ? info.msgcolor : cc;
+		w.DrawRect(r.left + 3, r.top + 6, 4, max(0, r.Height() - 12), barc);
+
+		// Close button
+		bool showclose = info.hover || info.focus;
+		int rightedge = showclose ? r.right - 32 : r.right - 8;
+
+		if(showclose) {
+			Rect cr = GetTabCloseRect(r);
+			if(info.state != CTRL_NORMAL)
+				ChPaint(w, cr, z.look[info.state]);
+			const Image& cimg = Images::Delete();
+			Point cp = cr.CenterPoint() - cimg.GetSize() / 2;
+			w.DrawImage(cp.x, cp.y, info.hover ? cimg : DisabledImage(cimg));
+		}
+
+		// Title & status geometry
+		int tx = r.left + 15;
+		int icx = IsNull(info.icon) ? 0 : info.icon.GetSize().cx;
+		int icy = IsNull(info.icon) ? 0 : info.icon.GetSize().cy;
+		int mcx = IsNull(info.mimg) ? 0 : info.mimg.GetSize().cx;
+		int mcy = IsNull(info.mimg) ? 0 : info.mimg.GetSize().cy;
+		int iconcol = max(icx, info.msg.IsEmpty() ? 0 : mcx);
+		int textx = tx + (iconcol > 0 ? iconcol + 4 : 0);
+		int maxtx = max(0, rightedge - textx);
+
 		Font tfont = StdFont().Bold(info.focus);
+		int th = max(tfont.GetCy(), icy);
+		int ty = r.top + (r.Height() - th) / 2;
 
-		AttrText t1;
-		t1.Text(info.title).SetFont(tfont).Ink(ink);
-		if(!IsNull(info.icon))
-			t1.SetImage(info.icon);
-
-		int th = max(GetTextSize(info.title, tfont).cy, IsNull(info.icon) ? 0 : info.icon.GetSize().cy);
-		int ty = r.top;
-		int tcy = r.Height();
-
-		if(info.msg.GetCount()) {
-			Font sfont = StdFont();
-			int mh = max(GetTextSize(info.msg, sfont).cy, IsNull(info.mimg) ? 0 : info.mimg.GetSize().cy);
-			ty = r.top + (r.Height() - th - mh - 2) / 2;
-			tcy = th;
+		if(!info.msg.IsEmpty()) {
+			Font sfont = GetTabSubFont();
+			int sh = max(sfont.GetCy(), mcy);
+			int gap = 2;
+			ty = r.top + (r.Height() - th - sh - gap) / 2;
 
 			if(info.showmsg) {
-				AttrText t2;
-				t2.Text(info.msg).SetFont(sfont).Ink(Nvl(info.msgcolor, ink));
-				if(!IsNull(info.mimg))
-					t2.SetImage(Colorize(info.mimg, Nvl(info.msgcolor, ink)));
-				StdDisplay().Paint(w, RectC(tx, ty + th + 2, cx, mh), t2, ink, Null, 0);
+				bool dark = Grayscale(paper) < 128;
+				Color rawmc = Nvl(info.msgcolor, surfink);
+				Color msgink = dark ? Blend(rawmc, surfink, 48) : Blend(rawmc, surfink, 115);
+
+				int sy = ty + th + gap;
+				if(mcx > 0) {
+					bool isprog = info.msgcolor == SCyan();
+					Image mimg = isprog ? info.mimg : Colorize(info.mimg, msgink);
+					w.DrawImage(tx + (iconcol - mcx) / 2, sy + (sh - mcy) / 2, mimg);
+				}
+				WString msg = ElideText(info.msg, sfont, maxtx);
+				w.DrawText(textx, sy + (sh - sfont.GetCy()) / 2, msg, sfont, msgink);
 			}
 		}
 
-		StdDisplay().Paint(w, RectC(tx, ty, cx, tcy), t1, ink, Null, 0);
+		if(icx > 0)
+			w.DrawImage(tx + (iconcol - icx) / 2, ty + (th - icy) / 2, info.icon);
 
-		if(!info.dnd && info.hover) {
-			Rect cr = RectC(r.right - 24, r.top + (r.Height() - 16) / 2, 16, 16);
-			if(info.state != CTRL_NORMAL)
-				ChPaint(w, cr, z.look[info.state]);
-			w.DrawImage(cr.left, cr.top, Images::Delete());
-		}
+		Color titleink = info.focus ? surfink : info.hover ? Blend(surfink, paper, 28) : Blend(ink, paper, 76);
+		WString title = ElideText(info.title, tfont, maxtx);
+		w.DrawText(textx, ty + (th - tfont.GetCy()) / 2, title, tfont, titleink);
 	}
 };
 
