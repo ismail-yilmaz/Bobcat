@@ -46,9 +46,10 @@ namespace Upp {
 // Forward declaration
 struct Bobcat;
 struct Terminal;
+struct Stacker;
 struct Profile;
-struct ProgramInfo;
 struct ItemInfo;
+struct ProgramInfo;
 struct HighlightInfo;
 struct DisplayInfo;
 
@@ -62,13 +63,13 @@ void SetContext(Bobcat& ctx);
 #include <CtrlCore/lay.h>
 
 enum class ViewMode {
-	Stacked,
-	Windowed,
-	AutoSplit,
-	LeftSplit,
-	RightSplit,
-	TopSplit,
-	BottomSplit,
+    Stacked,
+    Windowed,
+    AutoSplit,
+    LeftSplit,
+    RightSplit,
+    TopSplit,
+    BottomSplit,
 };
 
 #include "Splitter.h"
@@ -84,7 +85,7 @@ enum class ViewMode {
 
 struct Bobcat : Pte<Bobcat> {
     Bobcat();
-	
+    
     bool        AddTerminal(const Profile& profile, ViewMode mode = ViewMode::Stacked);
     bool        AddTerminal(const String& key = Null, ViewMode mode = ViewMode::Stacked);
     bool        NewTerminalFromActiveProfile(ViewMode mode = ViewMode::Stacked);
@@ -213,6 +214,35 @@ struct ItemInfo : Moveable<ItemInfo> {
 inline bool operator==(const ItemInfo& a, const ItemInfo& b) { return a.pos.y == b.pos.y; };
 inline bool operator<(const ItemInfo& a, const ItemInfo& b)  { return a.pos.y < b.pos.y; };
 
+// Host app information structure
+
+struct ProgramInfo : Moveable<ProgramInfo> {
+    enum class State {
+        Idle,
+        Done,
+        Working,
+        Blocked,
+        Error
+    } status;
+    
+    String app;
+    String title;
+    String msg;
+    Ptr<MessageBox> notification;
+    int    progress;
+    
+    ProgramInfo();
+    ProgramInfo(const String& s);
+    
+    bool IsIdle() const;
+    bool IsDone() const;
+    bool IsWorking() const;
+    bool IsBlocked() const;
+    bool IsError() const;
+    bool IsUrgent() const;
+    bool IsAlert() const;
+};
+
 // Generic highlighting structure.
 
 struct HighlightInfo : Moveable<HighlightInfo> {
@@ -227,28 +257,55 @@ struct HighlightInfo : Moveable<HighlightInfo> {
 // Generic display info structure.
 
 struct DisplayInfo : Moveable<DisplayInfo> {
-	String title;
-	String msg;
-	Color  msgcolor;
-	bool   focus:1;
-	bool   hover:1;
-	bool   dnd:1;
-	bool   showmsg:1;
-	bool   urgent:1;
-	int    state;
-	Image  icon;
-	Image  mimg;
-	
-	DisplayInfo()
-		: msgcolor(Null)
-		, focus(false)
-		, hover(false)
-		, dnd(false)
-		, showmsg(true)
-		, urgent(false)
-		, state(CTRL_NORMAL)
-		, icon(Images::Terminal()) {}
+    String title;
+    String msg;
+    Color  msgcolor;
+    bool   focus:1;
+    bool   hover:1;
+    bool   dnd:1;
+    bool   showmsg:1;
+    bool   urgent:1;
+    int    state;
+    Image  icon;
+    Image  mimg;
+    
+    DisplayInfo();
+    bool IsAlert() const;
 };
+
+// A general purpose status strip
+struct StatusStrip {
+    struct Entry : Moveable<Entry> {
+        Image img;
+        Size  sz;
+        Color ink;
+        bool  slash;
+        Event<Draw&, const Rect&> paint;
+    };
+
+    StatusStrip();
+    
+    static Size  FitIcon(const Image& img, int maxico);
+    StatusStrip& Add(bool on, const Image& img, Color ink = Null, bool slash = false);
+    StatusStrip& Add(bool on, const Event<Draw&, const Rect&>& paint, Size sz);
+    bool         IsEmpty() const;
+    Size         GetSize() const;
+    void         Paint(Draw& w, const Rect& r) const;
+    void         PaintPill(Draw& w, const Rect& pbox, bool frame = true) const;
+    static void  Build(StatusStrip& strip, Terminal& term);
+    static void  DrawStrip(Draw& w, const Rect r, Terminal& term, bool frame = true);
+    
+    int maxico;
+    int padx;
+    int gap;
+    int marginx;
+    int marginy;
+    int minheight;
+    Vector<Entry> entries;
+};
+
+Font       GetSubUiFont();
+Color      BlendStatusInk(Color msgcolor, Color ink, Color paper);
 
 // Command line arguments/options parsing stuff
 
@@ -293,7 +350,7 @@ const char*           GetCmdArgTypeName(CmdArgType t);
 FileSel& BobcatFs();
 
 bool SpawnNewProcess(Bobcat& ctx, const String& pname, const String& dir = Null,
-													const String& palette = Null);
+                                                    const String& palette = Null);
 
 void LoadConfig(Bobcat& ctx);
 void SaveConfig(Bobcat& ctx);

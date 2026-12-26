@@ -1003,6 +1003,39 @@ void Terminal::OnProgramStatus(const VectorMap<String, String>& p)
 	ctx.SyncNotifications();
 }
 
+ProgramInfo Terminal::GetProgramInfo()
+{
+	if(programinfo.IsEmpty())
+		return ProgramInfo();
+
+	int best = 0;
+	for(int i = 1; i < programinfo.GetCount(); i++)
+		// >= ensures that if two records have the same priority status,
+		// the most recently updated entry (higher index) is selected.
+		if(programinfo[i].status >= programinfo[best].status)
+			best = i;
+
+	return programinfo[best];
+}
+
+bool Terminal::HasAlert()
+{
+	return IsRoot()
+		|| IsFailure()
+		|| IsAsking()
+		|| GetProgramInfo().IsAlert();
+}
+
+int Terminal::GetStatusAnimationInterval()
+{
+	ProgramInfo pi = GetProgramInfo();
+	if(InProgress() || pi.IsWorking())
+		return 40;
+	if(HasAlert() || pi.IsAlert())
+		return 150;
+	return 0;
+}
+
 void Terminal::DragAndDrop(Point pt, PasteClip& d)
 {
 	if(IsReadOnly() || IsDragAndDropSource())
@@ -1539,71 +1572,6 @@ void Terminal::ProgressBar::Hide()
 	}
 	timer.Kill();
 	Set(0, 0);
-}
-
-ProgramInfo::ProgramInfo()
-: status(State::Idle)
-, progress(Null)
-{
-}
-
-ProgramInfo::ProgramInfo(const String& s)
-: progress(Null)
-{
-	status = decode(
-		s,
-		"idle", State::Idle,
-		"done", State::Done,
-		"working", State::Working,
-		"blocked", State::Blocked,
-		"error", State::Error,
-		State::Idle
-	);
-}
-
-bool ProgramInfo::IsIdle() const
-{
-	return status == State::Idle;
-}
-
-bool ProgramInfo::IsDone() const
-{
-	return status == State::Done;
-}
-
-bool ProgramInfo::IsWorking() const
-{
-	return status == State::Working;
-}
-
-bool ProgramInfo::IsBlocked() const
-{
-	return status == State::Blocked;
-}
-
-bool ProgramInfo::IsError() const
-{
-	return status == State::Error;
-}
-
-bool ProgramInfo::IsUrgent() const
-{
-	return IsBlocked() || IsError();
-}
-
-ProgramInfo GetProgramInfo(Terminal& term)
-{
-	if(term.programinfo.IsEmpty())
-		return ProgramInfo();
-
-	int best = 0;
-	for(int i = 1; i < term.programinfo.GetCount(); i++)
-		// >= ensures that if two records have the same priority status,
-		// the most recently updated entry (higher index) is selected.
-		if(term.programinfo[i].status >= term.programinfo[best].status)
-			best = i;
-
-	return term.programinfo[best];
 }
 
 Terminal& AsTerminal(Ctrl& c)

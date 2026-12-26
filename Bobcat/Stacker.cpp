@@ -31,7 +31,7 @@ Stacker::Stacker(Bobcat& ctx_)
 
 void Stacker::ChildGotFocus()
 {
-	if(!animating) {
+	if(!animating && !swapping) {
 		int i = FindMatch(list, [](Ctrl *c) { return c && c->HasFocusDeep(); });
 		if(i >= 0 && activectrl != list[i]) {
 			activectrl = list[i];
@@ -636,33 +636,91 @@ void Stacker::Swap(int a, int b)
 		return;
 	}
 
+	bool afocus = activectrl && activectrl->HasFocusDeep();
 	MultiSplitter *splittera = GetParentSplitter(ctrla);
 	MultiSplitter *splitterb = GetParentSplitter(ctrlb);
+
+	auto SaveWorkspaceName = [&](Ctrl *root) -> String {
+		if(!root)
+			return String();
+		int idx = workspacenames.Find(root);
+		return idx >= 0 ? workspacenames[idx] : String();
+	};
+
+	Ctrl *oldroota = nullptr;
+	Ctrl *oldrootb = nullptr;
+	String namea;
+	String nameb;
+	if(splittera || splitterb) {
+		oldroota = splittera ? splittera->GetFirstPane() : ctrla;
+		oldrootb = splitterb ? splitterb->GetFirstPane() : ctrlb;
+		namea = SaveWorkspaceName(oldroota);
+		nameb = SaveWorkspaceName(oldrootb);
+	}
 
 	if(splittera && splitterb) {
 		if(splittera == splitterb)
 			splittera->Swap(*ctrla, *ctrlb);
 		else {
-			splittera->Replace(*ctrla, *ctrlb);
+			Ctrl tmp;
+			splittera->Replace(*ctrla, tmp);
 			splitterb->Replace(*ctrlb, *ctrla);
+			splittera->Replace(tmp, *ctrlb);
+			tmp.Remove();
 		}
 	}
 	else
 	if(splittera && !splitterb) {
 		ctrlb->Remove();
-		ctrla->Hide();
-		Ctrl::Add(ctrla->SizePos());
 		splittera->Replace(*ctrla, *ctrlb);
-		splittera->Show();
+		ctrla->Remove();
+		Ctrl::Add(ctrla->SizePos());
 	}
 	else
 	if(splitterb && !splittera) {
 		ctrla->Remove();
-		ctrlb->Hide();
-		Ctrl::Add(ctrlb->SizePos());
 		splitterb->Replace(*ctrlb, *ctrla);
-		splitterb->Show();
+		ctrlb->Remove();
+		Ctrl::Add(ctrlb->SizePos());
 	}
+
+	MultiSplitter *activesp = GetParentSplitter(activectrl);
+	auto SyncContainer = [&](Ctrl *c) {
+		if(MultiSplitter *sp = GetParentSplitter(c)) {
+			for(Ctrl *p : sp->GetPanes())
+				if(p)
+					p->Show();
+			sp->Show(sp == activesp);
+		}
+		else
+			c->Show(c == activectrl);
+	};
+
+	SyncContainer(ctrla);
+	SyncContainer(ctrlb);
+
+	if(splittera || splitterb) {
+		Ctrl *newroota = splittera ? splittera->GetFirstPane() : ctrlb;
+		Ctrl *newrootb = splitterb ? splitterb->GetFirstPane() : ctrla;
+		bool movea = oldroota && newroota && oldroota != newroota;
+		bool moveb = (!splittera || splittera != splitterb)
+		          && oldrootb && newrootb && oldrootb != newrootb;
+
+		if(movea)
+			workspacenames.RemoveKey(oldroota);
+		if(moveb)
+			workspacenames.RemoveKey(oldrootb);
+		if(movea && !namea.IsEmpty())
+			workspacenames.GetAdd(newroota) = namea;
+		if(moveb && !nameb.IsEmpty())
+			workspacenames.GetAdd(newrootb) = nameb;
+
+		RefreshLayoutDeep();
+		Refresh();
+	}
+
+	if(afocus && activectrl && !activectrl->HasFocusDeep())
+		activectrl->SetFocus();
 
 	WhenSwap(a, b);
 	list.Swap(a, b);

@@ -18,8 +18,8 @@ uses(WEBGUI) Turtle;
 file
 	Bobcat.h,
 	Bobcat.cpp,
-	main.cpp,
 	Utils.cpp,
+	main.cpp,
 	Terminal readonly separator,
 	Terminal.h,
 	Terminal.cpp,

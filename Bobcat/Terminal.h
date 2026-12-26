@@ -130,6 +130,10 @@ struct Terminal : TerminalCtrl {
     void        ClearProgramStatusInfo(bool full = false);
     void        OnProgramStatus(const VectorMap<String, String>& p);
 
+    ProgramInfo GetProgramInfo();
+    bool        HasAlert();
+    int         GetStatusAnimationInterval();
+
     bool        OnSelectorScan(dword key);
     
     void        DragAndDrop(Point pt, PasteClip& d) override;
@@ -271,35 +275,6 @@ VectorMap<String, String>& GetWordSelectionPatterns();
 void                       InsertUnicodeCodePoint(Terminal& term);
 bool                       AnnotationEditor(String& s, const char *title);
 int                        AdjustLineOffset(Terminal& term, const Vector<int>& in, Vector<int>& out);
-
-// Host app information
-struct ProgramInfo : Moveable<ProgramInfo> {
-    enum class State {
-        Idle,
-        Done,
-        Working,
-        Blocked,
-        Error
-    } status;
-    
-    String app;
-    String title;
-    String msg;
-    Ptr<MessageBox> notification;
-    int    progress;
-    
-    ProgramInfo();
-    ProgramInfo(const String& s);
-    
-    bool IsIdle() const;
-    bool IsDone() const;
-    bool IsWorking() const;
-    bool IsBlocked() const;
-    bool IsError() const;
-    bool IsUrgent() const;
-};
-
-ProgramInfo GetProgramInfo(Terminal& term);
 
 // Global highlight callback
 void SetHighlightCallback(Terminal& t, VectorMap<int, VTLine>& line, const Vector<ItemInfo>& items,

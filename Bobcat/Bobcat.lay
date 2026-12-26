@@ -174,7 +174,7 @@ LAYOUT(AboutLayout, 447, 256)
 	ITEM(Upp::RichTextCtrl, txt, HSizePosZ(0, 1).VSizePosZ(1, 1))
 END_LAYOUT
 
-LAYOUT(TitleBarLayout, 548, 20)
+LAYOUT(TitleBarLayout, 548, 32)
 	ITEM(ToolButton, newterm, LeftPosZ(4, 16).VSizePosZ(2, 2))
 	ITEM(ToolButton, menu, LeftPosZ(22, 16).VSizePosZ(2, 2))
 	ITEM(DisplayCtrl, title, HSizePosZ(50, 50).VSizePosZ(2, 2))

@@ -183,12 +183,13 @@ const Display& NormalPaletteSampleDisplay()   { return Single<NormalPaletteSampl
 Image PaintProgressIcon(double percentage, Color ink, bool showpercent = false, bool spinner = false, bool hd = false)
 {
 	auto sCacheKey = [&]() -> String {
-		StringBuffer s;
-		RawCat(s, percentage);
-		RawCat(s, showpercent);
-		RawCat(s, spinner);
-		RawCat(s, hd);
-		return String(s);
+			StringBuffer s;
+			RawCat(s, percentage);
+			RawCat(s, ink.GetRaw());
+			RawCat(s, showpercent);
+			RawCat(s, spinner);
+			RawCat(s, hd);
+			return String(s);
 	};
 	
 	auto sCacheValue = [&]() -> Image {
@@ -230,13 +231,33 @@ Image PaintProgressIcon(double percentage, Color ink, bool showpercent = false, 
 	return MakeImage(sCacheKey, sCacheValue, true);
 }
 
+DisplayInfo::DisplayInfo()
+: msgcolor(Null)
+, focus(false)
+, hover(false)
+, dnd(false)
+, showmsg(true)
+, urgent(false)
+, state(CTRL_NORMAL)
+, icon(Images::Terminal())
+
+{
+}
+
+bool DisplayInfo::IsAlert() const
+{
+	return !IsNull(msgcolor)
+		&& !msg.IsEmpty()
+		&& (urgent || msgcolor == SRed() || msgcolor == Yellow());
+}
+
 void SetStatusDisplayInfo(Terminal& term, DisplayInfo& info, bool hd)
 {
 	static int starttime = msecs();
 	
 	bool blink = (msecs(starttime) / 500) % 2 == 0;
 
-	ProgramInfo pinfo = GetProgramInfo(term);
+	ProgramInfo pinfo = term.GetProgramInfo();
 	info.urgent = pinfo.IsUrgent();
 	info.showmsg = true; // Default to solid
 
@@ -335,6 +356,200 @@ void SetStatusDisplayInfo(Terminal& term, DisplayInfo& info, bool hd)
 		info.msgcolor = SLtGreen();
 		info.mimg = hd ? Images::OkHD() : Images::Ok();
 	}
+}
+
+Font GetSubUiFont()
+{
+	int fh = StdFont().GetHeight();
+	if(fh <= 0)
+		fh = GetStdFontCy();
+	return StdFont().Height(max(Zy(8), fh * 85 / 100));
+}
+
+Color BlendStatusInk(Color msgcolor, Color ink, Color paper)
+{
+	bool dark = Grayscale(paper) < 128;
+	Color raw = Nvl(msgcolor, ink);
+	return dark ? Blend(raw, ink, 48) : Blend(raw, ink, 115);
+}
+
+ProgramInfo::ProgramInfo()
+: status(State::Idle)
+, progress(Null)
+{
+}
+
+ProgramInfo::ProgramInfo(const String& s)
+: progress(Null)
+{
+	status = decode(s,
+		"idle", State::Idle,
+		"done", State::Done,
+		"working", State::Working,
+		"blocked", State::Blocked,
+		"error", State::Error,
+		State::Idle
+	);
+}
+
+bool ProgramInfo::IsIdle() const
+{
+	return status == State::Idle;
+}
+
+bool ProgramInfo::IsDone() const
+{
+	return status == State::Done;
+}
+
+bool ProgramInfo::IsWorking() const
+{
+	return status == State::Working;
+}
+
+bool ProgramInfo::IsBlocked() const
+{
+	return status == State::Blocked;
+}
+
+bool ProgramInfo::IsError() const
+{
+	return status == State::Error;
+}
+
+bool ProgramInfo::IsUrgent() const
+{
+	return IsBlocked() || IsError();
+}
+
+bool ProgramInfo::IsAlert() const
+{
+	return IsUrgent() || IsError() || IsBlocked();
+}
+
+StatusStrip::StatusStrip()
+: maxico(Zy(14))
+, padx(Zx(4))
+, gap(Zx(4))
+, marginx(Zx(4))
+, marginy(Zy(4))
+, minheight(Zy(16))
+{
+}
+
+Size StatusStrip::FitIcon(const Image& img, int maxico)
+{
+	Size sz = img.GetSize();
+	if(IsNull(img) || sz.cx <= 0 || sz.cy <= 0)
+		return Size(0, 0);
+	return (sz.cx > maxico || sz.cy > maxico) ? GetFitSize(sz, Size(maxico, maxico)) : sz;
+}
+
+StatusStrip& StatusStrip::Add(bool on, const Image& img, Color ink, bool slash)
+{
+	if(!on)
+		return *this;
+	Size sz = FitIcon(img, maxico);
+	if(sz.cx <= 0 || sz.cy <= 0)
+		return *this;
+	Entry& e = entries.Add();
+	e.img = img;
+	e.sz = sz;
+	e.ink = ink;
+	e.slash = slash;
+	e.paint = Null;
+	return *this;
+}
+
+StatusStrip& StatusStrip::Add(bool on, const Event<Draw&, const Rect&>& paint, Size sz)
+{
+	if(!on || !paint || sz.cx <= 0 || sz.cy <= 0)
+		return *this;
+	Entry& e = entries.Add();
+	e.sz = sz;
+	e.ink = Null;
+	e.slash = false;
+	e.paint = paint;
+	return *this;
+}
+
+Size StatusStrip::GetSize() const
+{
+	if(entries.IsEmpty())
+		return Size(0, 0);
+
+	int cw = 0;
+	int bh = 0;
+	for(int i = 0; i < entries.GetCount(); i++) {
+		if(i > 0)
+			cw += gap;
+		cw += entries[i].sz.cx;
+		bh = max(bh, entries[i].sz.cy);
+	}
+	return Size(cw, bh);
+}
+
+bool StatusStrip::IsEmpty() const
+{
+	return entries.IsEmpty();
+}
+
+void StatusStrip::Paint(Draw& w, const Rect& r) const
+{
+	if(entries.IsEmpty() || r.IsEmpty())
+		return;
+
+	int x = r.left;
+	for(const Entry& e : entries) {
+		Rect ir = RectC(x, r.top + (r.Height() - e.sz.cy) / 2, e.sz.cx, e.sz.cy);
+		if(e.paint)
+			e.paint(w, ir);
+		else {
+			w.DrawImage(ir, IsNull(e.ink) ? e.img : Colorize(e.img, e.ink));
+			if(e.slash)
+				w.DrawLine(ir.left, ir.top, ir.right - 1, ir.bottom - 1, max(1, Zx(1)), SColorText());
+		}
+		x += e.sz.cx + gap;
+	}
+}
+
+void StatusStrip::PaintPill(Draw& w, const Rect& pbox, bool frame) const
+{
+	Size cs = GetSize();
+	if(cs.cx <= 0 || cs.cy <= 0)
+		return;
+
+	int bw = cs.cx + padx * 2;
+	int bh = max(minheight, cs.cy + Zy(2));
+	Rect sr = RectC(pbox.right - marginx - bw, pbox.bottom - marginy - bh, bw, bh);
+	if(sr.left < pbox.left || sr.top < pbox.top)
+		return;
+
+	w.DrawRect(sr, SColorFace());
+	if(frame)
+		DrawFrame(w, sr, SColorShadow(), SColorShadow());
+	Paint(w, sr.Deflated(padx, 0));
+}
+
+void StatusStrip::Build(StatusStrip& strip, Terminal& term)
+{
+	strip.Add(term.IsSplitterPane(), Images::Splitter());
+	strip.Add(!term.bell, Images::BellOff(), SColorDisabled(), true);
+	strip.Add(term.IsReadOnly(), Images::Lock());
+	strip.Add(term.remoteworkingdir.GetCount(), Images::Network());
+}
+
+void StatusStrip::DrawStrip(Draw& w, const Rect r, Terminal& term, bool frame)
+{
+	StatusStrip strip;
+	StatusStrip::Build(strip, term);
+	strip.PaintPill(w, r, frame);
+}
+
+static void DrawSplitGlyph(Draw& w, const Rect& gr)
+{
+	DrawFrame(w, gr, SColorText(), SColorText());
+	w.DrawRect(gr.left + gr.Width() / 2, gr.top + 1, 1, max(0, gr.Height() - 2), SColorText());
 }
 
 void SetSearchStatusText(FrameLR<DisplayCtrl>& status, const String& txt)
