@@ -370,6 +370,13 @@ const Display& StdBackgroundDisplay();
 const Display& NormalImageDisplay();
 const Display& TiledImageDisplay();
 
+Size GetMLTextSize(const wchar *text, Font font, int cx, int maxlines = INT_MAX,
+                                                  const char *ellipsis = "...");
+int  GetMLTextHeight(const wchar *text, Font font, int cx, int maxlines = INT_MAX,
+                                                  const char *ellipsis = "...");
+void DrawMLText(Draw& draw, int x, int y, int cx, const wchar *text, Font font, Color ink,
+                int align = ALIGN_LEFT, int maxlines = INT_MAX, const char *ellipsis = "...");
+                
 void  SetSearchStatusText(FrameLR<DisplayCtrl>& status, const String& txt);
 
 void OpenProfileMenu(Bobcat& ctx);

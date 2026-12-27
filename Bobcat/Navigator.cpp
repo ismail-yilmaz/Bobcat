@@ -139,18 +139,24 @@ static void DrawStatusBadge(Draw& w, const Rect& area, const DisplayInfo& info, 
 	bool isprog = info.msgcolor == SCyan();
 	Image mimg = IsNull(info.mimg) ? Null : (isprog ? info.mimg : Colorize(info.mimg, msgink));
 
-	int padx = Zx(12);
-	int pady = Zy(6);
+	int padx = Zx(8);
+	int pady = Zy(5);
 	int maximg = clamp(min(maxw, maxh) / 3, Zy(16), Zy(32));
 	Size imgsz = IsNull(mimg) ? Size(0, 0) : GetFitSize(mimg.GetSize(), Size(maximg, maximg));
 
-	Font f = StdFont().Bold();
+	Font f = GetSubUiFont().Bold();
+	int linecy = f.GetCy();
 	int maxtx = max(0, maxw - padx * 2);
-	Size txtsz = info.msg.IsEmpty()
-	           ? Size(0, 0)
-	           : Size(min(GetTextSize(info.msg, f).cx, maxtx), f.GetCy());
-	int gap = (imgsz.cy > 0 && txtsz.cy > 0) ? Zy(4) : 0;
+	int basegap = imgsz.cy > 0 ? Zy(3) : 0;
+	int availh = max(0, maxh - pady * 2 - imgsz.cy - basegap);
+	int maxlines = (linecy > 0 && maxtx >= linecy) ? availh / linecy : 0;
 
+	WString txt = info.msg.ToWString();
+	Size txtsz = maxlines > 0 ? GetMLTextSize(txt, f, maxtx, maxlines) : Size(0, 0);
+	if(txtsz.cy <= 0 && imgsz.cy <= 0)
+		return;
+
+	int gap = (imgsz.cy > 0 && txtsz.cy > 0) ? basegap : 0;
 	int bw = min(maxw, max(Zx(48), max(imgsz.cx, txtsz.cx) + padx * 2));
 	int bh = min(maxh, pady * 2 + imgsz.cy + gap + txtsz.cy);
 	Rect badge = area.CenterRect(Size(bw, bh));
@@ -163,8 +169,8 @@ static void DrawStatusBadge(Draw& w, const Rect& area, const DisplayInfo& info, 
 		cy += imgsz.cy + gap;
 	}
 	if(txtsz.cy > 0)
-		DrawLabelText(w, RectC(badge.left + padx, cy, max(0, badge.Width() - padx * 2), txtsz.cy),
-		              info.msg, f, msgink);
+		DrawMLText(w, badge.left + padx, cy, max(0, badge.Width() - padx * 2),
+		           txt, f, msgink, ALIGN_CENTER, maxlines);
 }
 
 Navigator::Item::Item()

@@ -180,6 +180,174 @@ const Display& DefaultPaletteNameDisplay()    { return Single<DefaulPaletteNameD
 const Display& NormalPaletteNameDisplay()     { return Single<NormalPaletteNameDisplayCls>();  }
 const Display& NormalPaletteSampleDisplay()   { return Single<NormalPaletteSampleDisplayCls>();}
 
+static int FitMLPrefix(const wchar *s, int len, Font font, int maxcx, bool allowzero = false)
+{
+	if(len <= 0 || maxcx <= 0)
+		return allowzero ? 0 : min(len, 1);
+
+	int lo = allowzero ? 0 : 1;
+	int hi = len;
+	while(lo < hi) {
+		int mid = (lo + hi + 1) / 2;
+		if(GetTextSize(s, font, mid).cx <= maxcx)
+			lo = mid;
+		else
+			hi = mid - 1;
+	}
+	return lo;
+}
+
+static bool HasMoreMLContent(const wchar *s)
+{
+	if(!s)
+		return false;
+	while(*s) {
+		if(*s > ' ')
+			return true;
+		s++;
+	}
+	return false;
+}
+
+static void FitMLEllipsis(const wchar *p, int rem, int full, Font font, int cx,
+                          const char *el, int ew, int& len, int& lw, bool& useel)
+{
+	if(*el && full + ew <= cx) {
+		len = rem;
+		lw = full + ew;
+		useel = true;
+		return;
+	}
+	if(!*el || ew >= cx) {
+		len = FitMLPrefix(p, rem, font, cx);
+		lw = GetTextSize(p, font, len).cx;
+		useel = false;
+		return;
+	}
+	len = FitMLPrefix(p, rem, font, cx - ew, true);
+	while(len > 0 && p[len - 1] <= ' ')
+		len--;
+	lw = (len > 0 ? GetTextSize(p, font, len).cx : 0) + ew;
+	useel = true;
+}
+
+template <class Fn>
+static void WalkMLLines(const wchar *s, Font font, int cx, int maxlines, Fn&& fn)
+{
+	if(!s || !*s || cx <= 0 || maxlines <= 0)
+		return;
+
+	int cnt = 0;
+	while(*s) {
+		const wchar *pend = s;
+		while(*pend && *pend != '\n')
+			pend++;
+
+		const wchar *p = s;
+		while(p < pend && *p <= ' ')
+			p++;
+		const wchar *e = pend;
+		while(e > p && *(e - 1) <= ' ')
+			e--;
+
+		while(p < e) {
+			int rem = (int)(e - p);
+			int full = GetTextSize(p, font, rem).cx;
+			if(full <= cx) {
+				bool trunc = (cnt + 1 == maxlines) && HasMoreMLContent(pend);
+				fn(p, rem, full, trunc);
+				if(++cnt >= maxlines)
+					return;
+				break;
+			}
+			if(cnt + 1 == maxlines) {
+				fn(p, rem, full, true);
+				return;
+			}
+
+			int k = FitMLPrefix(p, rem, font, cx);
+			const wchar *lend = p + k;
+			const wchar *next = p + k;
+
+			if(k < rem && p[k] > ' ') {
+				const wchar *brk = p + k;
+				while(brk > p && *(brk - 1) > ' ')
+					brk--;
+				if(brk > p) {
+					lend = brk;
+					next = brk;
+				}
+			}
+
+			while(lend > p && *(lend - 1) <= ' ')
+				lend--;
+			int len = (int)(lend - p);
+			fn(p, len, GetTextSize(p, font, len).cx, false);
+			cnt++;
+
+			p = next;
+			while(p < e && *p <= ' ')
+				p++;
+		}
+
+		if(!*pend)
+			break;
+		s = pend + 1;
+	}
+}
+
+Size GetMLTextSize(const wchar *text, Font font, int cx, int maxlines, const char *ellipsis)
+{
+	Size sz(0, 0);
+	int cy = font.GetCy();
+	const char *el = ellipsis ? ellipsis : "";
+	int ew = *el ? GetTextSize(el, font).cx : 0;
+
+	WalkMLLines(text, font, cx, maxlines, [&](const wchar *p, int rem, int lw, bool trunc) {
+		if(trunc) {
+			int len = 0;
+			bool useel = false;
+			FitMLEllipsis(p, rem, lw, font, cx, el, ew, len, lw, useel);
+		}
+		sz.cx = max(sz.cx, lw);
+		sz.cy += cy;
+	});
+	return sz;
+}
+
+int GetMLTextHeight(const wchar *text, Font font, int cx, int maxlines, const char *ellipsis)
+{
+	return GetMLTextSize(text, font, cx, maxlines, ellipsis).cy;
+}
+
+void DrawMLText(Draw& draw, int x, int y, int cx, const wchar *text, Font font, Color ink,
+                int align, int maxlines, const char *ellipsis)
+{
+	int cy = font.GetCy();
+	const char *el = ellipsis ? ellipsis : "";
+	int ew = *el ? GetTextSize(el, font).cx : 0;
+
+	WalkMLLines(text, font, cx, maxlines, [&](const wchar *p, int rem, int lw, bool trunc) {
+		int len = rem;
+		bool useel = false;
+		if(trunc)
+			FitMLEllipsis(p, rem, lw, font, cx, el, ew, len, lw, useel);
+
+		int lx = x;
+		if(align == ALIGN_CENTER)
+			lx = x + max(0, (cx - lw) / 2);
+		else
+		if(align == ALIGN_RIGHT)
+			lx = x + max(0, cx - lw);
+
+		if(len > 0)
+			draw.DrawText(lx, y, p, font, ink, len);
+		if(useel)
+			draw.DrawText(lx + (lw - ew), y, el, font, ink);
+		y += cy;
+	});
+}
+
 Image PaintProgressIcon(double percentage, Color ink, bool showpercent = false, bool spinner = false, bool hd = false)
 {
 	auto sCacheKey = [&]() -> String {
