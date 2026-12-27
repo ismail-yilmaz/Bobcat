@@ -320,8 +320,7 @@ int GetMLTextHeight(const wchar *text, Font font, int cx, int maxlines, const ch
 	return GetMLTextSize(text, font, cx, maxlines, ellipsis).cy;
 }
 
-void DrawMLText(Draw& draw, int x, int y, int cx, const wchar *text, Font font, Color ink,
-                int align, int maxlines, const char *ellipsis)
+void DrawMLText(Draw& draw, int x, int y, int cx, const wchar *text, Font font, Color ink, int align, int maxlines, const char *ellipsis)
 {
 	int cy = font.GetCy();
 	const char *el = ellipsis ? ellipsis : "";
@@ -1491,8 +1490,8 @@ const Array<CmdArg>& GetCmdArgs()
 		{ CmdArgType::General,     "" , "list-fonts",             "",         t_("List available monospaced fonts.") },
 		{ CmdArgType::General,     "" , "list-gui-themes",        "",         t_("List available GUI themes.") },
 		{ CmdArgType::General,     "",  "gui-theme",              "THEME",    t_("Set the GUI theme to THEME.") },
-		{ CmdArgType::General,     "b", "show-bars",              "",         t_("Show the menu and title bar.") },
-		{ CmdArgType::General,     "B", "hide-bars",              "",         t_("Hide the menu and title bar.") },
+		{ CmdArgType::General,     "b", "show-bars",              "",         t_("Show the menu, title, and tab bars.") },
+		{ CmdArgType::General,     "B", "hide-bars",              "",         t_("Hide the menu, title, and tab bars.") },
 		{ CmdArgType::General,     "",  "show-menubar",           "",         t_("Show the menu bar.") },
 		{ CmdArgType::General,     "",  "hide-menubar",           "",         t_("Hide the menu bar.") },
 		{ CmdArgType::General,     "",  "show-titlebar",          "",         t_("Show the title bar.") },
@@ -1505,7 +1504,7 @@ const Array<CmdArg>& GetCmdArgs()
 		{ CmdArgType::General,     "m", "maximize",               "",         t_("Maximize the window.") },
 		{ CmdArgType::General,     "g", "geometry",               "GEOMETRY", t_("Set the initial window geometry. (E.g. 80x24, 132x24)") },
 #ifdef flagSDLGUI
-		{ CmdArgType::General,     "",  "screen-size",            "GEOMETRY", t_("Set the sdlgui screen size. (E.g. 1920xz1080)") },
+		{ CmdArgType::General,     "",  "screen-size",            "GEOMETRY", t_("Set the sdlgui screen size. (E.g. 1920x1080)") },
 #elif  flagWEBGUI
 		{ CmdArgType::General,     "",  "url"        ,            "URL",      t_("Set the webgui server URL. (E.g. localhost:8888)") },
 #endif
@@ -1532,7 +1531,7 @@ const Array<CmdArg>& GetCmdArgs()
 		{ CmdArgType::Emulation,   "A", "no-window-actions",      "",         t_("Disable window actions.") },
 		{ CmdArgType::Emulation,   "c", "clipboard-access",       "",         t_("Enable application clipboard access.") },
 		{ CmdArgType::Emulation,   "C", "no-clipboard-access",    "",         t_("Disable application clipboard access.") },
-		{ CmdArgType::Emulation,   "",  "hyperlinks",             "",         t_("Enable hyperlink detection. (OSC 52 + Linkifier)") },
+		{ CmdArgType::Emulation,   "",  "hyperlinks",             "",         t_("Enable hyperlink detection. (OSC 8 + Linkifier)") },
 		{ CmdArgType::Emulation,   "",  "no-hyperlinks",          "",         t_("Disable hyperlink detection.") },
 		{ CmdArgType::Emulation,   "",  "inline-images",          "",         t_("Enable inline images support. (Sixel, iTerm2, Jexer)") },
 		{ CmdArgType::Emulation,   "",  "no-inline-images",       "",         t_("Disable inline images support.") },
@@ -1542,7 +1541,7 @@ const Array<CmdArg>& GetCmdArgs()
 		// Appearance options
 		{ CmdArgType::Appearance,  "",  "palette",                "PALETTE",  t_("Set color palette to PALETTE.") },
 		{ CmdArgType::Appearance,  "",  "font-family",            "FONT",     t_("Set the font family to be used to FONT.") },
-		{ CmdArgType::Appearance,  "",  "font-size",              "SIZE",     t_("Set the font size to SIZE") },
+		{ CmdArgType::Appearance,  "",  "font-size",              "SIZE",     t_("Set the font size to SIZE.") },
 		{ CmdArgType::Appearance,  "",  "bell",                   "",         t_("Enable notification bell.") },
 		{ CmdArgType::Appearance,  "",  "no-bell",                "",         t_("Disable notification bell.") },
 	};
@@ -1571,7 +1570,73 @@ const char* GetCmdArgTypeName(CmdArgType cat)
 	return t_("Other");
 }
 
-const String& CmdArgList::Get(const char *id, const String& defval)
+static String QuoteArg(const String& s)
+{
+#ifdef PLATFORM_WIN32
+	if(s.IsEmpty())
+		return "\"\"";
+	if(FindMatch(s, [](int c) { return byte(c) <= ' ' || c == '"'; }) < 0)
+		return s;
+
+	String out;
+	out.Reserve(s.GetCount() + 4);
+	out.Cat('"');
+	int bs = 0;
+	for(char c : s) {
+		if(c == '\\')
+			bs++;
+		else
+		if(c == '"') {
+			out.Cat('\\', bs * 2 + 1);
+			out.Cat('"');
+			bs = 0;
+		}
+		else {
+			if(bs > 0) {
+				out.Cat('\\', bs);
+				bs = 0;
+			}
+			out.Cat(c);
+		}
+	}
+	if(bs > 0)
+		out.Cat('\\', bs * 2);
+	out.Cat('"');
+	return out;
+#else
+	if(s.IsEmpty())
+		return "''";
+	if(FindMatch(s, [](int c) {
+		return byte(c) <= ' ' || findarg(c, '\'', '"', '\\', '$', '`', ';', '&', '|',
+		                                 '<', '>', '(', ')', '{', '}', '*', '?', '[',
+		                                 ']', '~', '#', '!', '^') >= 0;
+	}) < 0)
+		return s;
+
+	String out;
+	out.Reserve(s.GetCount() + 4);
+	out.Cat('\'');
+	for(char c : s) {
+		if(c == '\'')
+			out.Cat("'\\''");
+		else
+			out.Cat(c);
+	}
+	out.Cat('\'');
+	return out;
+#endif
+}
+
+static String QuoteArgs(const Vector<String>& args)
+{
+	Vector<String> out;
+	out.Reserve(args.GetCount());
+	for(const String& a : args)
+		out.Add(QuoteArg(a));
+	return Join(out, " ");
+}
+
+String CmdArgList::Get(const char *id, const String& defval) const
 {
 	return options.Get(id, defval);
 }
@@ -1588,16 +1653,25 @@ CmdArgParser::CmdArgParser(const Array<CmdArg>& args)
 
 bool CmdArgParser::Parse(const Vector<String>& cmdline, CmdArgList& list, String& error)
 {
-	list.options.Clear();
-	list.command.Clear();
+	CmdArgList out;
+	Vector<String> cmdargs;
+	error.Clear();
 	bool cmdsep = false;
-	
+
+	auto Fail = [&](const String& msg) {
+		error = msg;
+		list.options.Clear();
+		list.order.Clear();
+		list.command.Clear();
+		return false;
+	};
+
 	for(int i = 0; i < cmdline.GetCount(); i++) {
 		const String& arg = cmdline[i];
 		
-		// Handle command after "--"
+		// Handle command after "--" or first positional argument
 		if(cmdsep) {
-			list.command << arg << ' ';
+			cmdargs.Add(arg);
 			continue;
 		}
 		
@@ -1606,35 +1680,37 @@ bool CmdArgParser::Parse(const Vector<String>& cmdline, CmdArgList& list, String
 			continue;
 		}
 		
-		// Parse options
-		if(arg[0] == '-') {
+		// Parse options (bare "-" is treated as a positional argument)
+		if(arg.GetCount() >= 2 && arg[0] == '-') {
 			const CmdArg* opt = Find(arg);
-			if(!opt) {
-				error = Format(t_("Unknown option: %s"), arg);
-				return false;
-			}
+			if(!opt)
+				return Fail(Format(t_("Unknown option: %s"), arg));
 			
-			String value = String(opt->arg);
-			if(!value.IsEmpty()) {
+			String value;
+			if(*opt->arg) {
 				// Option requires a value
-				if(i + 1 >= cmdline.GetCount()) {
-					error = Format(t_("Option '%s' requires a value"), arg);
-					return false;
-				}
+				if(i + 1 >= cmdline.GetCount())
+					return Fail(Format(t_("Option '%s' requires a value"), arg));
 				value = cmdline[++i];
 			}
 			
-			// Store using the long option name for consistency
-			list.options.Add(opt->lopt, value);
+			// Store using the long option name; last occurrence wins
+			String key = opt->lopt;
+			out.options.GetAdd(key) = value;
+			if(int oi = FindIndex(out.order, key); oi >= 0)
+				out.order.Remove(oi);
+			out.order.Add(key);
 		}
 		else {
-			list.command = arg;
+			cmdsep = true;
+			cmdargs.Add(arg);
 		}
 	}
 	
-	if(!IsNull(list.command))
-		list.command = TrimBoth(list.command);
+	if(!cmdargs.IsEmpty())
+		out.command = QuoteArgs(cmdargs);
 
+	list = pick(out);
 	return true;
 }
 
@@ -1646,26 +1722,46 @@ const CmdArg *CmdArgParser::Find(const String& arg) const
 	bool islopt = arg[1] == '-';
 	
 	String s = arg.Mid(islopt ? 2 : 1);
-		
-	for(const auto& q : args) {
-		if(islopt){
-			if(q.lopt == s) return &q;
-		}
-		else {
-			if(q.sopt == s) return &q;
-		}
+	if(s.IsEmpty())
+		return nullptr;
+
+	int id = FindMatch(args, [&](const CmdArg& q) {
+		return islopt ? (*q.lopt && s == q.lopt) : (*q.sopt && s == q.sopt);
+	});
+	return id >= 0 ? &args[id] : nullptr;
+}
+
+bool ParseCmdInt(const String& s, int& out)
+{
+	String t = TrimBoth(s);
+	if(t.IsEmpty() || !IsDigit(byte(t[0])))
+		return false;
+	try {
+		CParser p(t);
+		p.NoSkipComments().NoSkipSpaces();
+		if(!p.IsNumber())
+			return false;
+		uint32 v = p.ReadNumber(10);
+		if(!p.IsEof() || v > uint32(INT_MAX))
+			return false;
+		out = int(v);
+		return true;
 	}
-	return nullptr;
+	catch(const CParser::Error&) {
+		return false;
+	}
 }
 
 Size ParsePageSize(const String& s)
 {
 	// Accepted formats: COLxROW or COL:ROW
 	auto sDelimFn = [](int c) { return decode(c, 'x', 1, ':', 1, 0); };
-	if(String c, r; SplitTo(ToLower(s), sDelimFn, c, r)) {
-		return { clamp(StrInt(c), 10, 300), clamp(StrInt(r), 10, 300) };
+	if(Vector<String> v = Split(ToLower(s), sDelimFn, false); v.GetCount() == 2) {
+		int cx = 0, cy = 0;
+		if(ParseCmdInt(v[0], cx) && ParseCmdInt(v[1], cy) && cx > 0 && cy > 0)
+			return { clamp(cx, 10, 300), clamp(cy, 10, 300) };
 	}
-	return  Null;
+	return Null;
 }
 
 bool SpawnNewProcess(Bobcat& ctx, const String& pname, const String& dir, const String& palette)
@@ -1689,7 +1785,7 @@ bool SpawnNewProcess(Bobcat& ctx, const String& pname, const String& dir, const 
 		return LocalProcess().DoubleFork().Start(exepath, args);
 	#elif PLATFORM_WIN32
 		Vector<WCHAR> cmd  = ToSystemCharsetW(exepath);
-		Vector<WCHAR> wargs = ToSystemCharsetW(Join(args, " "));
+		Vector<WCHAR> wargs = ToSystemCharsetW(QuoteArgs(args));
 		return ((int64)(ShellExecuteW(NULL, L"open", cmd, wargs, L".", SW_SHOWDEFAULT)) > 32);
 	#endif
 #endif

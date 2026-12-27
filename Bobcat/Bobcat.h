@@ -326,9 +326,10 @@ struct CmdArg {
 
 struct CmdArgList {
     String command;
+    Vector<String> order;
     VectorMap<String, String> options;
     bool HasOption(const char *id) const;
-    const String& Get(const char *id, const String& defval = Null);
+    String Get(const char *id, const String& defval = Null) const;
 };
 
 class CmdArgParser {
@@ -364,6 +365,7 @@ String GetDefaultShell();
 String GetVersion();
 String GetBuildInfo();
 
+bool ParseCmdInt(const String& s, int& out);
 Size ParsePageSize(const String& s);
 
 const Display& StdBackgroundDisplay();

@@ -8,7 +8,7 @@
 
 using namespace Upp;
 
-void PrintHelp()
+void PrintHelp(Stream& out = Cout())
 {
 #ifdef PLATFORM_POSIX
 
@@ -48,9 +48,10 @@ void PrintHelp()
 		        txt << String(' ', max(1, padding)) << a->desc << "\n";
 			}
 	}
-	Cout() << txt;
+	out << txt;
 	
 #else
+	(void)out;
 	PromptOK(GetTopic("Bobcat/docs/usage_en-us"));
 #endif
 }
@@ -143,7 +144,11 @@ void BobcatAppMain()
 				}
 				if(arglist.HasOption("version"))
 				{
+#ifdef PLATFORM_POSIX
 					Cout() << GetBuildInfo() << "\n";
+#else
+					PromptOK(DeQtf(GetBuildInfo()));
+#endif
 					return;
 				}
 				if(arglist.HasOption("list-palettes"))
@@ -161,192 +166,212 @@ void BobcatAppMain()
 					PrintGuiThemeList();
 					return;
 				}
-				if(const String& q = arglist.Get("gui-theme"); !IsNull(q))
-				{
-					app.settings.guitheme = q;
-				}
-				if(arglist.HasOption("show-bars"))
-				{
-					app.settings.showmenu = true;
-					app.settings.showtitle = true;
-					app.settings.showtabs = true;
-				}
-				if(arglist.HasOption("hide-bars"))
-				{
-					app.settings.showmenu = false;
-					app.settings.showtitle = false;
-					app.settings.showtabs = false;
-				}
-				if(arglist.HasOption("show-menubar"))
-				{
-					app.settings.showmenu = true;
-				}
-				if(arglist.HasOption("hide-menubar"))
-				{
-					app.settings.showmenu = false;
-				}
-				if(arglist.HasOption("show-titlebar"))
-				{
-					app.settings.showtitle = true;
-				}
-				if(arglist.HasOption("hide-titlebar"))
-				{
-					app.settings.showtitle = false;
-				}
-				if(arglist.HasOption("show-tabbar"))
-				{
-					app.settings.showtabs = true;
-				}
-				if(arglist.HasOption("hide-tabbar"))
-				{
-					app.settings.showtabs = false;
-				}
-				if(arglist.HasOption("show-borders"))
-				{
-					app.settings.frameless = false;
-				}
-				if(arglist.HasOption("hide-borders"))
-				{
-					app.settings.frameless = true;
-				}
-				if(arglist.HasOption("fullscreen"))
-				{
-					fullscreen = true;
-					app.Maximize(false);
-				}
-				if(arglist.HasOption("maximize"))
-				{
-					app.Maximize();
-					fullscreen = false;
-				}
-				if(const String& q = arglist.Get("geometry"); !IsNull(q))
-				{
-					if(Size sz = ParsePageSize(q); !IsNull(sz)) {
-						page_size = sz;
-						app.Maximize(false);
-						fullscreen = false;
-					}
-				}
-				if(const String& q = arglist.Get("profile"); !IsNull(q))
+				if(String q = arglist.Get("profile"); !IsNull(q))
 				{
 					p = LoadProfile(q);
 				}
+				for(const String& opt : arglist.order) {
+					if(opt == "gui-theme") {
+						if(String q = arglist.Get("gui-theme"); !IsNull(q))
+							app.settings.guitheme = q;
+					}
+					else
+					if(opt == "show-bars") {
+						app.settings.showmenu = true;
+						app.settings.showtitle = true;
+						app.settings.showtabs = true;
+					}
+					else
+					if(opt == "hide-bars") {
+						app.settings.showmenu = false;
+						app.settings.showtitle = false;
+						app.settings.showtabs = false;
+					}
+					else
+					if(opt == "show-menubar") {
+						app.settings.showmenu = true;
+					}
+					else
+					if(opt == "hide-menubar") {
+						app.settings.showmenu = false;
+					}
+					else
+					if(opt == "show-titlebar") {
+						app.settings.showtitle = true;
+					}
+					else
+					if(opt == "hide-titlebar") {
+						app.settings.showtitle = false;
+					}
+					else
+					if(opt == "show-tabbar") {
+						app.settings.showtabs = true;
+					}
+					else
+					if(opt == "hide-tabbar") {
+						app.settings.showtabs = false;
+					}
+					else
+					if(opt == "show-borders") {
+						app.settings.frameless = false;
+					}
+					else
+					if(opt == "hide-borders") {
+						app.settings.frameless = true;
+					}
+					else
+					if(opt == "fullscreen") {
+						fullscreen = true;
+						app.Maximize(false);
+					}
+					else
+					if(opt == "maximize") {
+						app.Maximize();
+						fullscreen = false;
+					}
+					else
+					if(opt == "geometry") {
+						String q = arglist.Get("geometry");
+						if(Size sz = ParsePageSize(q); !IsNull(sz)) {
+							page_size = sz;
+							app.Maximize(false);
+							fullscreen = false;
+						}
+						else {
+							Cerr() << Format(t_("Invalid geometry: %s"), q) << "\n";
+							SetExitCode(1);
+							return;
+						}
+					}
 	#ifdef PLATFORM_WIN32
-				if(const String& q = arglist.Get("pty-backend"); !IsNull(q))
-				{
-					p.ptybackend = q;
-				}
+					else
+					if(opt == "pty-backend") {
+						if(String q = arglist.Get("pty-backend"); !IsNull(q))
+							p.ptybackend = q;
+					}
 	#endif
-				if(arglist.HasOption("restart"))
-				{
-					p.onexit = "restart";
-				}
-				if(arglist.HasOption("restart-failed"))
-				{
-					p.onexit = "restart_failed";
-				}
-				if(arglist.HasOption("keep"))
-				{
-					p.onexit = "keep";
-				}
-				if(arglist.HasOption("dont-keep"))
-				{
-					p.onexit = "exit";
-				}
-				if(arglist.HasOption("ask"))
-				{
-					p.onexit = "ask";
-				}
-				if(arglist.HasOption("environment"))
-				{
-					p.noenv = false;
-				}
-				if(arglist.HasOption("no-environment"))
-				{
-					p.noenv = true;
-				}
-				if(const String& q = arglist.Get("working-dir"); !IsNull(q))
-				{
-					p.address = q;
-				}
-				if(arglist.HasOption("vt-style-fkeys"))
-				{
-					p.functionkeystyle = "vt";
-				}
-				if(arglist.HasOption("pc-style-fkeys"))
-				{
-					p.functionkeystyle = "pc";
-				}
-				if(arglist.HasOption("window-reports"))
-				{
-					p.windowreports = true;
-				}
-				if(arglist.HasOption("no-window-reports"))
-				{
-					p.windowreports = false;
-				}
-				if(arglist.HasOption("window-actions"))
-				{
-					p.windowactions = true;
-				}
-				if(arglist.HasOption("no-window-actions"))
-				{
-					p.windowactions = false;
-				}
-				if(arglist.HasOption("hyperlinks"))
-				{
-					p.hyperlinks = true;
-				}
-				if(arglist.HasOption("no-hyperlinks"))
-				{
-					p.hyperlinks = false;
-				}
-				if(arglist.HasOption("inline-images"))
-				{
-					p.inlineimages = true;
-				}
-				if(arglist.HasOption("no-inline-images"))
-				{
-					p.inlineimages = false;
-				}
-				if(arglist.HasOption("annotations"))
-				{
-					p.annotations = true;
-				}
-				if(arglist.HasOption("no-annotations"))
-				{
-					p.annotations = false;
-				}
-				if(arglist.HasOption("clipboard-access"))
-				{
-					p.clipboardread = true;
-					p.clipboardwrite = true;
-				}
-				if(arglist.HasOption("no-clipboard-access"))
-				{
-					p.clipboardread = false;
-					p.clipboardwrite = false;
-				}
-				if(const String& q = arglist.Get("palette"); !IsNull(q))
-				{
-					p.palette = q;
-				}
-				if(const String& q = arglist.Get("font-family"); !IsNull(q))
-				{
-					if(Font f = p.font; f.FaceName(q).IsFixedPitch())
-						p.font = f;
-				}
-				if(const String& q = arglist.Get("font-size"); !IsNull(q))
-				{
-					p.font.Height(clamp(StrInt(q), 6, 128));
-				}
-				if(arglist.HasOption("bell"))
-				{
-					p.bell = true;
-				}
-				if(arglist.HasOption("no-bell"))
-				{
-					p.bell = false;
+					else
+					if(opt == "restart") {
+						p.onexit = "restart";
+					}
+					else
+					if(opt == "restart-failed") {
+						p.onexit = "restart_failed";
+					}
+					else
+					if(opt == "keep") {
+						p.onexit = "keep";
+					}
+					else
+					if(opt == "dont-keep") {
+						p.onexit = "exit";
+					}
+					else
+					if(opt == "ask") {
+						p.onexit = "ask";
+					}
+					else
+					if(opt == "environment") {
+						p.noenv = false;
+					}
+					else
+					if(opt == "no-environment") {
+						p.noenv = true;
+					}
+					else
+					if(opt == "working-dir") {
+						if(String q = arglist.Get("working-dir"); !IsNull(q))
+							p.address = q;
+					}
+					else
+					if(opt == "vt-style-fkeys") {
+						p.functionkeystyle = "vt";
+					}
+					else
+					if(opt == "pc-style-fkeys") {
+						p.functionkeystyle = "pc";
+					}
+					else
+					if(opt == "window-reports") {
+						p.windowreports = true;
+					}
+					else
+					if(opt == "no-window-reports") {
+						p.windowreports = false;
+					}
+					else
+					if(opt == "window-actions") {
+						p.windowactions = true;
+					}
+					else
+					if(opt == "no-window-actions") {
+						p.windowactions = false;
+					}
+					else
+					if(opt == "hyperlinks") {
+						p.hyperlinks = true;
+					}
+					else
+					if(opt == "no-hyperlinks") {
+						p.hyperlinks = false;
+					}
+					else
+					if(opt == "inline-images") {
+						p.inlineimages = true;
+					}
+					else
+					if(opt == "no-inline-images") {
+						p.inlineimages = false;
+					}
+					else
+					if(opt == "annotations") {
+						p.annotations = true;
+					}
+					else
+					if(opt == "no-annotations") {
+						p.annotations = false;
+					}
+					else
+					if(opt == "clipboard-access") {
+						p.clipboardread = true;
+						p.clipboardwrite = true;
+					}
+					else
+					if(opt == "no-clipboard-access") {
+						p.clipboardread = false;
+						p.clipboardwrite = false;
+					}
+					else
+					if(opt == "palette") {
+						if(String q = arglist.Get("palette"); !IsNull(q))
+							p.palette = q;
+					}
+					else
+					if(opt == "font-family") {
+						if(String q = arglist.Get("font-family"); !IsNull(q)) {
+							if(Font f = p.font; f.FaceName(q).IsFixedPitch())
+								p.font = f;
+						}
+					}
+					else
+					if(opt == "font-size") {
+						String q = arglist.Get("font-size");
+						int fsz = 0;
+						if(!ParseCmdInt(q, fsz) || fsz <= 0) {
+							Cerr() << Format(t_("Invalid font size: %s"), q) << "\n";
+							SetExitCode(1);
+							return;
+						}
+						p.font.Height(clamp(fsz, 6, 128));
+					}
+					else
+					if(opt == "bell") {
+						p.bell = true;
+					}
+					else
+					if(opt == "no-bell") {
+						p.bell = false;
+					}
 				}
 				if(!IsNull(arglist.command))
 				{
@@ -354,12 +379,13 @@ void BobcatAppMain()
 				}
 			}
 			else {
-				Cout() << t_("Command line error.");
-				if(!IsNull(cmdargerr)) {
-					Cout() << " [" << cmdargerr << "]\n\n";
-				}
-				PrintHelp();
-				Exit();
+				Cerr() << t_("Command line error.");
+				if(!IsNull(cmdargerr))
+					Cerr() << " [" << cmdargerr << "]";
+				Cerr() << "\n\n";
+				PrintHelp(Cerr());
+				SetExitCode(1);
+				return;
 			}
 		}
 
@@ -394,18 +420,65 @@ CONSOLE_APP_MAIN
 	int maxconn  = 15;
 	int maxmemkb = 100000000;
 	
-	const Vector<String>& cmd = CommandLine();
-
-	if(int n = FindIndex(cmd, "--url"); n >= 0 && ++n < cmd.GetCount()) {
-		UrlInfo url(cmd[n]);
-		if(!IsNull(url.host))
-			host = url.host;
-		if(!IsNull(url.port))
-			port = StrInt(url.port);
-		if(int q = url.array_parameters.Find("max_connection"); q >= 0)
-			maxconn = StrInt(url.parameters[q]);
-		if(int q = url.array_parameters.Find("memory_limit"); q >= 0)
-			maxmemkb = StrInt(url.parameters[q]);
+	if(const Vector<String>& cmd = CommandLine(); !cmd.IsEmpty()) {
+		CmdArgList arglist;
+		String cmdargerr;
+		if(!CmdArgParser(GetCmdArgs()).Parse(cmd, arglist, cmdargerr)) {
+			Cerr() << t_("Command line error.");
+			if(!IsNull(cmdargerr))
+				Cerr() << " [" << cmdargerr << "]";
+			Cerr() << "\n";
+#ifdef PLATFORM_POSIX
+			Cerr() << "\n";
+			PrintHelp(Cerr());
+#endif
+			SetExitCode(1);
+			return;
+		}
+		if(arglist.HasOption("url")) {
+			String raw = arglist.Get("url");
+			if(IsNull(raw)) {
+				Cerr() << Format(t_("Invalid URL: %s"), raw) << "\n";
+				SetExitCode(1);
+				return;
+			}
+			int sep = raw.Find("://");
+			int slash = raw.FindFirstOf("/?#");
+			if(sep < 0 || (slash >= 0 && sep > slash))
+				raw = (raw.StartsWith("//") ? "http:" : "http://") + raw;
+			UrlInfo url(raw);
+			if(!IsNull(url.host))
+				host = url.host;
+			if(!IsNull(url.port)) {
+				int v = 0;
+				if(!ParseCmdInt(url.port, v) || v <= 0 || v > 65535) {
+					Cerr() << Format(t_("Invalid port: %s"), url.port) << "\n";
+					SetExitCode(1);
+					return;
+				}
+				port = v;
+			}
+			if(int q = url.array_parameters.Find("max_connection"); q >= 0 && !url.array_parameters[q].IsEmpty()) {
+				String val = url.array_parameters[q].Top();
+				int v = 0;
+				if(!ParseCmdInt(val, v) || v <= 0) {
+					Cerr() << Format(t_("Invalid max_connection: %s"), val) << "\n";
+					SetExitCode(1);
+					return;
+				}
+				maxconn = v;
+			}
+			if(int q = url.array_parameters.Find("memory_limit"); q >= 0 && !url.array_parameters[q].IsEmpty()) {
+				String val = url.array_parameters[q].Top();
+				int v = 0;
+				if(!ParseCmdInt(val, v) || v <= 0) {
+					Cerr() << Format(t_("Invalid memory_limit: %s"), val) << "\n";
+					SetExitCode(1);
+					return;
+				}
+				maxmemkb = v;
+			}
+		}
 	}
 
 	MemoryLimitKb(maxmemkb); // Can aid preventing DDoS attacks.
@@ -421,18 +494,38 @@ CONSOLE_APP_MAIN
 {
 	Rect screen(0, 0, 1024, 768);
 
-	const Vector<String>& cmd = CommandLine();
-	if(int n = FindIndex(cmd, "--screen-size"); n >= 0 && ++n < cmd.GetCount()) {
-		if(String cx, cy; SplitTo(cmd[n], 'x', cx, cy)) {
-			screen.SetSize(
-				clamp(StrInt(cx), 1024, 4096),
-				clamp(StrInt(cy), 768,  4096)
-			);
+	if(const Vector<String>& cmd = CommandLine(); !cmd.IsEmpty()) {
+		CmdArgList arglist;
+		String cmdargerr;
+		if(!CmdArgParser(GetCmdArgs()).Parse(cmd, arglist, cmdargerr)) {
+			Cerr() << t_("Command line error.");
+			if(!IsNull(cmdargerr))
+				Cerr() << " [" << cmdargerr << "]";
+			Cerr() << "\n";
+#ifdef PLATFORM_POSIX
+			Cerr() << "\n";
+			PrintHelp(Cerr());
+#endif
+			SetExitCode(1);
+			return;
+		}
+		if(arglist.HasOption("screen-size")) {
+			String q = arglist.Get("screen-size");
+			int w = 0, h = 0;
+			if(Vector<String> v = Split(ToLower(q), 'x', false); v.GetCount() == 2
+			&& ParseCmdInt(v[0], w) && ParseCmdInt(v[1], h) && w > 0 && h > 0) {
+				screen.SetSize(clamp(w, 1024, 4096), clamp(h, 768, 4096));
+			}
+			else {
+				Cerr() << Format(t_("Invalid screen size: %s"), q) << "\n";
+				SetExitCode(1);
+				return;
+			}
 		}
 	}
 	SDL2GUI gui;
 	gui.Create(screen, t_("Bobcat [SDL2-GUI]"), true);
-	RunVirtualGui(gui,BobcatAppMain);
+	RunVirtualGui(gui, BobcatAppMain);
 }
 #else
 GUI_APP_MAIN
