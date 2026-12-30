@@ -104,27 +104,6 @@ T_("Bobcat Help")
 trTR("Bobcat Yard\304\261m")
 
 
-// main.cpp
-
-T_("Usage:")
-trTR("Kullan\304\261m:")
-
-T_("OPTIONS")
-trTR("SE\303\207ENEKLER")
-
-T_("COMMAND")
-trTR("KOMUT")
-
-T_("Profile Specific Options")
-trTR("Profile \303\226zg\303\274 Se\303\247enekler")
-
-T_("Command line error.")
-trTR("Komut sat\304\261r\304\261 hatas\304\261.")
-
-T_("Bobcat [SDL2-GUI]")
-trTR("")
-
-
 // Utils.cpp
 
 T_("Privilege escalation!")
@@ -249,11 +228,11 @@ trTR("Mevcut GUI temalar\304\261n\304\261 listele.")
 T_("Set the GUI theme to THEME.")
 trTR("GUI temas\304\261n\304\261 THEME olarak ayarla.")
 
-T_("Show the menu and title bar.")
-trTR("Men\303\274 ve ba\305\237l\304\261k \303\247ubu\304\237unu g\303\266ster.")
+T_("Show the menu, title, and tab bars.")
+trTR("Men\303\274y\303\274, pencere ba\305\237l\304\261\304\237\304\261n\304\261 ve sekme panelini gizle.")
 
-T_("Hide the menu and title bar.")
-trTR("Men\303\274 ve ba\305\237l\304\261k \303\247ubu\304\237unu gizle.")
+T_("Hide the menu, title, and tab bars.")
+trTR("Men\303\274y\303\274, pencere ba\305\237l\304\261\304\237\304\261n\304\261 ve sekme panelini gizle.")
 
 T_("Show the menu bar.")
 trTR("Men\303\274 \303\247ubu\304\237unu g\303\266ster.")
@@ -287,11 +266,10 @@ T_("Maximize the window.")
 trTR("Pencereyi b\303\274y\303\274t.")
 
 T_("Set the initial window geometry. (E.g. 80x24, 132x24)")
-trTR("Ba\305\237lang\304\261\303\247 pencere boyutlar\304\261n\304\261 ayarla. "
-     "(\303\226rn. 80x24, 132x24)")
+trTR("Ba\305\237lang\304\261\303\247 pencere boyutlar\304\261n\304\261 ayarla. (\303\226rn. 80x24, 132x24)")
 
-T_("Set the sdlgui screen size. (E.g. 1920xz1080)")
-trTR("SDLGUI ekran boyutunu ayarla. (\303\226rn. 1920x1080)")
+T_("Set the sdlgui screen size. (E.g. 1920x1080)")
+trTR("SDLGui i\303\247in ekran boyutlar\304\261n\304\261 ayarla. (\303\226rn. 1920x1080)")
 
 T_("Set the webgui server URL. (E.g. localhost:8888)")
 trTR("WebGUI sunucu URL'sini ayarla. (\303\226rn. localhost:8888)")
@@ -312,8 +290,7 @@ T_("Close the terminal on exit.")
 trTR("\303\207\304\261k\304\261\305\237ta terminali kapat.")
 
 T_("Ask what to do on exit.")
-trTR("\303\207\304\261k\304\261\305\237ta ne yap\304\261laca\304\237\304\261n\304\261 "
-     "sor.")
+trTR("\303\207\304\261k\304\261\305\237ta ne yap\304\261laca\304\237\304\261n\304\261 sor.")
 
 T_("Inherit the environment.")
 trTR("Ortam de\304\237i\305\237kenlerini devral.")
@@ -349,21 +326,17 @@ T_("Disable application clipboard access.")
 trTR("Uygulaman\304\261n panoya eri\305\237imini devre d\304\261\305\237\304\261 "
      "b\304\261rak.")
 
-T_("Enable hyperlink detection. (OSC 52 + Linkifier)")
-trTR("Ba\304\237lant\304\261 alg\304\261lamay\304\261 etkinle\305\237tir. (OSC "
-     "52 + Linkifier)")
+T_("Enable hyperlink detection. (OSC 8 + Linkifier)")
+trTR("Ba\304\237lant\304\261 alg\304\261lamay\304\261 ekinle\305\237tir (OSC 8 + Ba\304\237lant\304\261la\305\237t\304\261r\304\261c\304\261)")
 
 T_("Disable hyperlink detection.")
-trTR("Ba\304\237lant\304\261 alg\304\261lamay\304\261 devre d\304\261\305\237\304\261 "
-     "b\304\261rak.")
+trTR("Ba\304\237lant\304\261 alg\304\261lamay\304\261 devre d\304\261\305\237\304\261 b\304\261rak.")
 
 T_("Enable inline images support. (Sixel, iTerm2, Jexer)")
-trTR("G\303\266rsel g\303\266r\303\274nt\303\274leme deste\304\237ini etkinle\305\237tir. "
-     "(Sixel, iTerm2, Jexer)")
+trTR("G\303\266rsel g\303\266r\303\274nt\303\274leme deste\304\237ini etkinle\305\237tir. (Sixel, iTerm2, Jexer)")
 
 T_("Disable inline images support.")
-trTR("G\303\266rsel g\303\266r\303\274nt\303\274leme deste\304\237ini devre "
-     "d\304\261\305\237\304\261 b\304\261rak.")
+trTR("G\303\266rsel g\303\266r\303\274nt\303\274leme deste\304\237ini devre d\304\261\305\237\304\261 b\304\261rak.")
 
 T_("Enable rich-text annotations.")
 trTR("Zengin metin notlar\304\261 etkinle\305\237tir.")
@@ -377,7 +350,7 @@ trTR("Renk paletini PALETTE olarak ayarla.")
 T_("Set the font family to be used to FONT.")
 trTR("Kullan\304\261lacak yaz\304\261 tipi ailesini FONT olarak ayarla.")
 
-T_("Set the font size to SIZE")
+T_("Set the font size to SIZE.")
 trTR("Yaz\304\261 tipi boyutunu SIZE olarak ayarla.")
 
 T_("Enable notification bell.")
@@ -409,6 +382,48 @@ trTR("\304\260\305\237lem")
 
 T_("Unknown")
 trTR("Bilinmeyen")
+
+
+// main.cpp
+
+T_("Usage:")
+trTR("Kullan\304\261m:")
+
+T_("OPTIONS")
+trTR("SE\303\207ENEKLER")
+
+T_("COMMAND")
+trTR("KOMUT")
+
+T_("Profile Specific Options")
+trTR("Profile \303\226zg\303\274 Se\303\247enekler")
+
+T_("Invalid geometry: %s")
+trTR("Ge\303\247ersiz pencere \303\266l\303\247\303\274leri: %s")
+
+T_("Invalid font size: %s")
+trTR("Ge\303\247ersiz yaz\304\261 tipi boyutu: %s")
+
+T_("Command line error.")
+trTR("Komut sat\304\261r\304\261 hatas\304\261.")
+
+T_("Invalid URL: %s")
+trTR("Ge\303\247ersiz URL: %s")
+
+T_("Invalid port: %s")
+trTR("Ge\303\247ersiz port de\304\237eri: %s")
+
+T_("Invalid max_connection: %s")
+trTR("Ge\303\247ersiz max_connection de\304\237eri: %s")
+
+T_("Invalid memory_limit: %s")
+trTR("Ge\303\247ersiz memory_limt de\304\237eri: %s")
+
+T_("Invalid screen size: %s")
+trTR("Ge\303\247ersiz ekran boyutu: %s")
+
+T_("Bobcat [SDL2-GUI]")
+trTR("")
 
 
 // Terminal.cpp
@@ -698,14 +713,23 @@ trTR("Renk Profili: %")
 
 // Navigator.cpp
 
-T_("Close navigator")
-trTR("Gezgini kapat")
-
 T_("Search terminal")
 trTR("Terminal ara")
 
+T_("Close navigator")
+trTR("Gezgini kapat")
+
+T_("No alerts active.")
+trTR("Uyar\304\261 bulunamad\304\261.")
+
 T_("No matches found.")
 trTR("E\305\237le\305\237me bulunamad\304\261.")
+
+T_("Show alerts only")
+trTR("Sadece uyar\304\261lar\304\261 g\303\266ster")
+
+T_("Sort alerts first")
+trTR("Uyar\304\261lar ba\305\237ta olacak \305\237ekilde s\304\261rala")
 
 
 // Finder.cpp
@@ -753,8 +777,7 @@ T_("Nothing to harvest.")
 trTR("Toplanacak bir \305\237ey yok.")
 
 T_("Cannot harvest.&Finder is not in regexp (R) mode.")
-trTR("Toplama ba\305\237ar\304\261s\304\261z.&Bulucu d\303\274zenli ifade (R) "
-     "kipinda \303\247al\304\261\305\237m\304\261yor.")
+trTR("Toplama ba\305\237ar\304\261s\304\261z.&Bulucu d\303\274zenli ifade (R) kipinde \303\247al\304\261\305\237m\304\261yor.")
 
 T_("Case sensitive")
 trTR("B\303\274y\303\274k/k\303\274\303\247\303\274k harf duyarl\304\261")
@@ -1286,6 +1309,9 @@ trTR("Pty arka ucu")
 T_("Variables")
 trTR("De\304\237i\305\237kenler")
 
+T_("Title format")
+trTR("Ba\305\237l\304\261k bi\303\247imi")
+
 T_("Starting directory")
 trTR("Ba\305\237lang\304\261\303\247 dizini")
 
@@ -1532,22 +1558,6 @@ trTR("Yol ay\304\261r\304\261c\304\261s\304\261")
 T_("Path translation")
 trTR("Yol \303\247evirisi")
 
-T_("\001[g [ {{2735:7265@NRN [ [C2 %`{profile`}]]:: [ [C2 Profile name]]:: "
-     "[ [C2 %`{host`}]]:: [ [C2 Working host name (computer or remote)]]:: [ "
-     "[C2 %`{user`}]]:: [ [C2 User name]]:: [ [C2 %`{path`}]]:: [ [C2 Working "
-     "directory path (local or remote)]]:: [ [C2 %`{title`}]]:: [ [C2 Raw title "
-     "sent by the host application]]:: [ [C2 %%]]:: [ [C2 Literal %]]:: [ [C2 "
-     "%`[...%`]]]:: [ [C2 Optional block (dropped if all tokens inside are empty)]]}}]")
-trTR("\001[g [ {{2735:7265@NRN [ [C2 %`{profile`}]]:: [ [C2 Profil ad\304\261]]:: "
-     "[ [C2 %`{host`}]]:: [ [C2 \303\207al\304\261\305\237\304\261lan ana makine ad\304\261 (bilgisayar veya uzak)]]:: [ "
-     "[C2 %`{user`}]]:: [ [C2 Kullan\304\261c\304\261 ad\304\261]]:: [ [C2 %`{path`}]]:: [ [C2 \303\207al\304\261\305\237ma "
-     "dizini yolu (yerel veya uzak)]]:: [ [C2 %`{title`}]]:: [ [C2 Ana uygulaman\304\261n "
-     "g\303\266nderdi\304\237i ham ba\305\237l\304\261k]]:: [ [C2 %%]]:: [ [C2 D\303\274z % karakteri]]:: [ [C2 "
-     "%`[...%`]]]:: [ [C2 \304\260ste\304\237e ba\304\237l\304\261 blok (i\303\247indeki t\303\274m belirte\303\247ler bo\305\237sa at\304\261l\304\261r)]]}}]")
-
-T_("Format")
-trTR("")
-
 T_("String")
 trTR("Dize")
 
@@ -1563,6 +1573,13 @@ trTR("URI")
 T_("\001[g Use [* %s] as a placeholder for the search phrase ]")
 trTR("\001[g [* %s] kal\304\261b\304\261n\304\261 aranacak deyim i\303\247in "
      "yer tutucu olarak kullan\304\261n ]")
+
+
+
+
+
+
+
 
 
 // PACKAGE 'Terminal' FILE 'Terminal.key'

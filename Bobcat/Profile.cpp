@@ -171,10 +171,8 @@ Profiles::Setup::EmulationProfileSetup::EmulationProfileSetup()
 {
 	CtrlLayout(selection);
 	CtrlLayout(paste);
-	CtrlLayout(title);
 	tabs.Add(selection.SizePos(), t_("Selection"));
 	tabs.Add(paste.SizePos(), t_("Paste"));
-	tabs.Add(title.SizePos(), t_("Title"));
 	selection.wordselmode.Add("plain", t_("Plain"));
 	selection.wordselmode.Add("smart", t_("Smart"));
 	selection.wordselmode.SetIndex(0);
@@ -207,7 +205,7 @@ Profiles::Setup::Setup()
 		if(!cset.StartsWith("dec-"))
 			emulation.charset.Add(cset);
 	}
-		
+	
 	Add(tabs.SizePos());
 	CtrlLayout(general);
 	CtrlLayout(visuals);
@@ -246,6 +244,19 @@ Profiles::Setup::Setup()
 	emulation.overridetracking.Add("K_SHIFT_CTRL_ALT", "Shift+Ctrl+Alt");
 	emulation.overridetracking.SetIndex(4);
 
+	constexpr const char *titlefmt[] = {
+		"%{profile}",
+		"%{host}",
+		"%{user}",
+		"%{title}",
+		"%{path}",
+		"%%",
+		"%[ %]"
+	};
+
+	for(const char *s : titlefmt)
+		general.titleformat.AddList(s);
+
 #ifdef PLATFORM_WIN32
 	#if defined(flagWIN10)
 		general.pty.Add("conpty", t_("ConPty"));
@@ -265,14 +276,14 @@ Profiles::Setup::Setup()
 	for(Ctrl& c : emulation) c.WhenAction << [this] { Sync(); };
 	for(Ctrl& c : emulation.selection) c.WhenAction << [this] { Sync(); };
 	for(Ctrl& c : emulation.paste)     c.WhenAction << [this] { Sync(); };
-	for(Ctrl& c : emulation.title)     c.WhenAction << [this] { Sync(); };
 	Sync();
 }
 
 void Profiles::Setup::MapData(CtrlMapper& m, Profile& p) const
 {
-	m(general.cmd,              p.command)
+	m(general.cmd,             p.command)
 	(general.dir,              p.address)
+	(general.titleformat,      p.titleformat)
 	(general.shellintegration, p.shellintegration)
 	(general.env,              p.env)
 	(general.noenv,            p.noenv)
@@ -330,9 +341,7 @@ void Profiles::Setup::MapData(CtrlMapper& m, Profile& p) const
 	(emulation.paste.filter,          p.filterctrl)
 	(emulation.selection.wordselmode,      p.wordselmode)
 	(emulation.selection.findselectedtext, p.findselectedtext)
-	(emulation.selection.wordselpattern, p.wordselpattern)
-	(emulation.title.format, p.titleformat);
-
+	(emulation.selection.wordselpattern, p.wordselpattern);
 }
 
 void Profiles::Setup::SetData(const Value& data)

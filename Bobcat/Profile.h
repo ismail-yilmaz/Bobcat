@@ -107,7 +107,6 @@ private:
             EmulationProfileSetup();
             WithSelectionLayout<ParentCtrl> selection;
             WithPasteLayout<ParentCtrl>     paste;
-            WithTitleLayout<ParentCtrl>     title;
         };
         
         Setup();
@@ -119,6 +118,7 @@ private:
         TabCtrl         tabs;
         FileSelButton   filesel;
         SelectDirButton dirsel;
+        
         mutable         WithGeneralProfileLayout<ParentCtrl>   general;
         mutable         WithVisualProfileLayout<ParentCtrl>    visuals;
         mutable         EmulationProfileSetup                  emulation;
