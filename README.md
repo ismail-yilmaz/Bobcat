@@ -220,7 +220,7 @@ https://github.com/user-attachments/assets/374395f1-5089-4433-a12a-4fb051c0a6e1
 
 ## License
 
-Copyright (c) 2023-2026, İsmail Yılmaz
+Copyright (c) 2023-2027, İsmail Yılmaz
 
 Bobcat is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
 
